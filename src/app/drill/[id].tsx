@@ -14,6 +14,7 @@ import { drillAim } from '@/domain/coaching/aims';
 import { DARTS_PER_TARGET, type Drill, drillProgress, getDrill, type Skill, targetLabel } from '@/domain/darts/drills';
 import type { Dart } from '@/domain/darts/scoring';
 import { percent } from '@/domain/format';
+import { useDuration } from '@/hooks/use-duration';
 import { useQuery } from '@/hooks/use-query';
 import { useSaveSession } from '@/hooks/use-save-session';
 import { useTheme } from '@/hooks/use-theme';
@@ -169,6 +170,7 @@ function DrillRunner({ drill, planItemId }: { drill: Drill; planItemId: string |
 /** Une barre par volée, remplie selon le nombre de touches. */
 function VolleyStrip({ hits, count }: { hits: number[]; count: number }) {
   const theme = useTheme();
+  const duration = useDuration();
   return (
     <View aria-hidden importantForAccessibility="no-hide-descendants" style={styles.strip}>
       {Array.from({ length: count }, (_, i) => (
@@ -183,7 +185,7 @@ function VolleyStrip({ hits, count }: { hits: number[]; count: number }) {
               backgroundColor: Board.yellow,
               height: `${((hits[i] ?? 0) / DARTS_PER_TARGET) * 100}%`,
               transitionProperty: 'height',
-              transitionDuration: 260,
+              transitionDuration: duration(260),
               transitionTimingFunction: 'ease-out',
             }}
           />

@@ -1,11 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { useDuration } from '@/hooks/use-duration';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Avancement de 0 à 1. */
 export function ProgressBar({ ratio, label }: { ratio: number; label: string }) {
   const theme = useTheme();
+  const duration = useDuration();
   const percent = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
   return (
     <View
@@ -21,7 +23,7 @@ export function ProgressBar({ ratio, label }: { ratio: number; label: string }) 
             width: `${percent}%`,
             backgroundColor: theme.primary,
             transitionProperty: 'width',
-            transitionDuration: 350,
+            transitionDuration: duration(350),
             transitionTimingFunction: 'ease-out',
           },
         ]}

@@ -52,7 +52,7 @@ L'interface reprend la cible : ses couleurs, ses zones et ses fléchettes.
 
 - **Couleurs** (`src/constants/theme.ts`) : chaque écran a un ton, passé à `Screen` : vert, rouge, noir ou sisal. Le jaune montre toujours ce qu'il faut viser : la zone, l'objectif ou l'action suivante. Il n'y a donc qu'un bouton jaune par écran.
 - **Cible** (`src/components/board`) : une touche ou une fléchette prend la couleur de sa zone avec `zoneColors`.
-- **Effets** (`src/components/effects`) : une grosse volée, une volée annulée ou une victoire a droit à une annonce, le reste reste discret. Aucun effet ne retarde la saisie, et tous disparaissent quand le téléphone réduit les animations.
+- **Effets** (`src/components/effects`) : une grosse volée, une volée annulée ou une victoire a droit à une annonce, le reste reste discret. Aucun effet ne retarde la saisie, et les mouvements disparaissent quand le téléphone réduit les animations (`useReducedMotion`, `useDuration`).
 
 ## Vérifier
 

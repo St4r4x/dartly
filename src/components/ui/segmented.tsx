@@ -3,6 +3,7 @@ import Animated from 'react-native-reanimated';
 
 import { haptics } from '@/components/effects/haptics';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { useDuration } from '@/hooks/use-duration';
 import { useTheme } from '@/hooks/use-theme';
 
 import { Text } from './text';
@@ -17,6 +18,7 @@ type Props<T> = {
 /** Choix unique entre quelques options courtes. Le curseur glisse d'une option à l'autre. */
 export function Segmented<T extends string | number>({ label, options, value, onChange }: Props<T>) {
   const theme = useTheme();
+  const duration = useDuration();
   const index = options.findIndex((o) => o.value === value);
   return (
     <View
@@ -33,7 +35,7 @@ export function Segmented<T extends string | number>({ label, options, value, on
               opacity: index < 0 ? 0 : 1,
               backgroundColor: theme.text,
               transitionProperty: ['left', 'opacity'],
-              transitionDuration: 220,
+              transitionDuration: duration(220),
               transitionTimingFunction: 'ease-out',
             },
           ]}

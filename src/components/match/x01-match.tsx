@@ -18,6 +18,7 @@ import { decimal, plural } from '@/domain/format';
 import { useMatchDarts } from '@/hooks/use-match-darts';
 import { useSaveSession } from '@/hooks/use-save-session';
 import { useCompact } from '@/hooks/use-compact';
+import { useDuration } from '@/hooks/use-duration';
 import { ToneContext } from '@/hooks/use-theme';
 import type { OngoingMatch } from '@/storage/ongoing-match';
 
@@ -107,8 +108,6 @@ export function X01Match({ initial }: { initial: OngoingMatch }) {
   );
 }
 
-const slide = { transitionDuration: 280, transitionTimingFunction: 'ease-out' } as const;
-
 /** Score d'un joueur. Celui qui lance prend plus de place et passe en vert. */
 function PlayerScore({
   name,
@@ -130,6 +129,7 @@ function PlayerScore({
   const theme = active ? Tones.green : Tones.black;
   const won = legs === null ? '' : plural(legs, 'manche');
   const compact = useCompact();
+  const slide = { transitionDuration: useDuration()(280), transitionTimingFunction: 'ease-out' } as const;
   const size = crowded ? 52 : compact ? 64 : 84;
   return (
     <ToneContext value={theme}>

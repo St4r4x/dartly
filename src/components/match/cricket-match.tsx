@@ -26,6 +26,7 @@ import { type Dart, dartLabel, isValidDart, MISS, type Multiplier } from '@/doma
 import { listNames, marksAverage, plural } from '@/domain/format';
 import { useMatchDarts } from '@/hooks/use-match-darts';
 import { useSaveSession } from '@/hooks/use-save-session';
+import { useDuration } from '@/hooks/use-duration';
 import { ToneContext, useTheme } from '@/hooks/use-theme';
 import type { OngoingMatch } from '@/storage/ongoing-match';
 
@@ -163,6 +164,7 @@ function PlayerColumn({
   legs: { won: number; toWin: number } | null;
 }) {
   const base = useTheme();
+  const duration = useDuration();
   // Chaque case fait face à sa rangée de touches.
   const rowHeight = useKeyHeight();
   const theme = active ? Tones.green : base;
@@ -178,7 +180,7 @@ function PlayerColumn({
             backgroundColor: active ? theme.background : theme.surface,
             borderColor: active ? Board.yellow : theme.surface,
             transitionProperty: ['backgroundColor', 'borderColor'],
-            transitionDuration: 220,
+            transitionDuration: duration(220),
           },
         ]}>
         <View

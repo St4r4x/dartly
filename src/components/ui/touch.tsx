@@ -3,6 +3,7 @@ import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from '
 import Animated from 'react-native-reanimated';
 
 import { haptics } from '@/components/effects/haptics';
+import { useDuration } from '@/hooks/use-duration';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -15,6 +16,7 @@ type Props = Omit<PressableProps, 'style'> & {
 
 /** Zone cliquable qui s'enfonce sous le doigt, avec une légère vibration. */
 export function Touch({ style, pressedScale = 0.96, silent, onPressIn, onPressOut, ...rest }: Props) {
+  const duration = useDuration();
   const [pressed, setPressed] = useState(false);
   return (
     <AnimatedPressable
@@ -33,7 +35,7 @@ export function Touch({ style, pressedScale = 0.96, silent, onPressIn, onPressOu
         {
           transform: [{ scale: pressed ? pressedScale : 1 }],
           transitionProperty: 'transform',
-          transitionDuration: pressed ? 60 : 180,
+          transitionDuration: duration(pressed ? 60 : 180),
           transitionTimingFunction: 'ease-out',
         },
       ]}
