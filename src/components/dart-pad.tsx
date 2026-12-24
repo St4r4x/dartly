@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { type Dart, dartLabel, MISS, type Multiplier } from '@/domain/darts/scoring';
+import { useTheme } from '@/hooks/use-theme';
 
 import { zoneColors } from './board/geometry';
 import { Key, Segmented } from './ui';
@@ -15,19 +16,20 @@ const MULTIPLIERS = [
 
 const ROWS = [0, 1, 2, 3].map((row) => Array.from({ length: 5 }, (_, i) => 20 - row * 5 - i));
 
+type Props = {
+  onDart: (dart: Dart) => void;
+  onUndo: () => void;
+  canUndo: boolean;
+  /** Touche de validation, à la place de « Raté » : sert à composer un chemin sans rien lancer. */
+  submit?: { label: string; onPress: () => void; primary: boolean };
+};
+
 /**
  * Saisie fléchette par fléchette. Chaque touche a la couleur de sa zone sur la cible.
  * Le multiplicateur revient à « Simple » après chaque appui.
  */
-export function DartPad({
-  onDart,
-  onUndo,
-  canUndo,
-}: {
-  onDart: (dart: Dart) => void;
-  onUndo: () => void;
-  canUndo: boolean;
-}) {
+export function DartPad({ onDart, onUndo, canUndo, submit }: Props) {
+  const theme = useTheme();
   const [multiplier, setMultiplier] = useState<Multiplier>(1);
   const press = (dart: Dart) => {
     onDart(dart);
@@ -52,8 +54,15 @@ export function DartPad({
       ))}
       <View style={styles.row}>
         <Key label={dartLabel(bull)} colors={zoneColors(bull)} disabled={multiplier === 3} onPress={() => press(bull)} />
-        <Key label="Raté" onPress={() => press(MISS)} />
+        {!submit && <Key label="Raté" onPress={() => press(MISS)} />}
         <Key label="Annuler" quiet disabled={!canUndo} onPress={onUndo} />
+        {submit && (
+          <Key
+            label={submit.label}
+            colors={submit.primary ? { fill: theme.primary, ink: theme.onPrimary } : undefined}
+            onPress={submit.onPress}
+          />
+        )}
       </View>
     </View>
   );

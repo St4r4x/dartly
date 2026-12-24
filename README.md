@@ -5,7 +5,7 @@ Application mobile (iOS et Android) pour progresser aux fléchettes : analyse du
 ## Ce que fait l'app
 
 - **Aujourd'hui** : ton objectif (moyenne ou taux de réussite), le chemin parcouru et la prochaine séance. Deux séances sur trois visent l'objectif, les autres ton point faible. Chaque exercice donne une barre à ta portée, calculée sur tes derniers résultats, et ton record à battre.
-- **Jouer** : 301, 501 et 701 avec sorties conseillées, en solo ou de 2 à 4 joueurs sur le même téléphone, le Cricket (points aux autres, pour soi ou sans points ; ordre libre ou imposé), et onze exercices (doubles, triples, simples) répartis en trois paliers : facile, moyen, difficile. Une partie à plusieurs interrompue se reprend là où elle en était.
+- **Jouer** : 301, 501 et 701 avec sorties conseillées, en solo ou de 2 à 4 joueurs sur le même téléphone, le Cricket (points aux autres, pour soi ou sans points ; ordre libre ou imposé), et onze exercices (doubles, triples, simples) répartis en trois paliers : facile, moyen, difficile. Les **finitions** se travaillent sans fléchettes : l'app donne un reste, tu trouves le chemin jusqu'au double. Une partie à plusieurs interrompue se reprend là où elle en était.
 - **Lancer** : la posture est détectée sur le téléphone à partir d'une vidéo au ralenti. L'app mesure le coude, l'épaule, la durée du geste et la régularité entre les lancers.
 - **Progrès** : l'évolution de la moyenne et des réussites, et l'historique.
 
@@ -51,6 +51,14 @@ Le jeton de l'app peut être extrait par quelqu'un qui possède l'app. Le serveu
 - **Paliers** : au palier facile, la zone qui compte est plus large que la zone visée (`counts` dans `src/domain/darts/drills.ts`). Ces exercices entraînent, mais n'entrent pas dans les taux de réussite.
 - **Changement de palier** (`src/domain/coaching/steps.ts`) : le niveau déclaré fixe le départ, puis les quatre derniers exercices de chaque compétence décident. Les séances pas encore commencées s'adaptent aussitôt.
 - **Barre** (`src/domain/coaching/aims.ts`) : le nombre de touches qu'un joueur dans sa forme habituelle atteint deux fois sur trois.
+
+## Finitions
+
+La logique est dans `src/domain/darts/checkout-quiz.ts`.
+
+- **Réponse** : tout chemin valable en trois fléchettes au plus est accepté. L'app montre ensuite celui de `suggestCheckout`.
+- **Répétition** : une sortie ratée revient une fois dans la série, puis le lendemain, ou dès la série suivante si elle est encore ratée. Une sortie trouvée revient de plus en plus tard, jusqu'à 30 jours.
+- **Base** : une ligne par sortie déjà demandée (`checkout_reviews`). Ces séries ne comptent pas dans l'historique ni dans le programme, car aucune fléchette n'est lancée.
 
 ## Interface
 
