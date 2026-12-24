@@ -33,7 +33,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
 
-  # La fusion automatique de GitHub n'existe pas pour un dépôt privé gratuit : ce job la remplace.
+  # La fusion automatique de GitHub s'active à la main sur chaque PR : ce job s'en passe.
   # Une PR en brouillon n'est pas fusionnée.
   merge:
     name: Fusionner
@@ -48,11 +48,20 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
     steps:
       # Refuse la fusion si un commit est arrivé après la vérification.
       - run: gh pr merge "$PR" --squash --match-head-commit "$SHA"
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
+      # GitHub ne lance aucun workflow après une fusion faite par un workflow : il faut le demander.
+      - name: Publier si l'app a changé
+        run: |
+          gh api "repos/$GH_REPO/pulls/$PR/files" --paginate --jq '.[].filename' > "$RUNNER_TEMP/files"
+          if grep -qE '^(src|assets|modules)/|^(app|package|package-lock)\.json$' "$RUNNER_TEMP/files"; then
+            gh workflow run release.yml --ref main
+          fi

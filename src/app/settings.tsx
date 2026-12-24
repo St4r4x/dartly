@@ -2,10 +2,12 @@ import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 
+import { BackupCard } from '@/components/backup-card';
 import { Button, Card, Screen, Segmented, Text } from '@/components/ui';
 import { type Level, LEVEL_LABELS, TARGET_RATES } from '@/domain/coaching/level';
 import { percent } from '@/domain/format';
 import { useQuery } from '@/hooks/use-query';
+import { VERSION } from '@/services/release';
 import { refreshCurrentPlan } from '@/storage/plans';
 import { getProfile, type Profile, saveProfile } from '@/storage/profile';
 
@@ -69,6 +71,8 @@ function ProfileForm({ initial }: { initial: Profile }) {
         />
       </Card>
       <Button title="Enregistrer" onPress={save} disabled={saving} />
+      <BackupCard onRestored={router.back} />
+      <Text variant="caption">Dartly {VERSION}</Text>
     </>
   );
 }
