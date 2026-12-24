@@ -21,6 +21,12 @@ export function plural(count: number, singular: string, pluralForm = `${singular
   return `${count} ${count >= 2 ? pluralForm : singular}`;
 }
 
+/** « Léa », « Léa et Sam », « Léa, Sam et Alex ». */
+export function listNames(names: readonly string[]): string {
+  if (names.length < 2) return names.join('');
+  return `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`;
+}
+
 /** Moyenne du Cricket : « 1,5 touche », « 2,3 touches ». */
 export function marksAverage(value: number): string {
   return `${decimal(value)} ${value >= 2 ? 'touches' : 'touche'}`;

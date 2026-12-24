@@ -1,3 +1,4 @@
+import { listNames } from '../format';
 import { getDrill, type Skill } from './drills';
 
 type SessionBase = {
@@ -44,11 +45,10 @@ export type NewSession = Omit<DrillSession, 'id'> | Omit<X01Session, 'id'> | Omi
 /** « Léa et Sam », « gagné 2 à 1 ». Le score n'est utile qu'à deux joueurs et en plusieurs manches. */
 export function describeMatch({ players }: MatchResult): { opponents: string; result: string } {
   const [me, ...others] = players;
-  const names = others.map((p) => p.name);
   const won = others.every((p) => me.legs > p.legs);
   const score = others.length === 1 && me.legs + others[0].legs > 1 ? ` ${me.legs} à ${others[0].legs}` : '';
   return {
-    opponents: names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`,
+    opponents: listNames(others.map((p) => p.name)),
     result: (won ? 'gagné' : 'perdu') + score,
   };
 }

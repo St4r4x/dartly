@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, Segmented, Text, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import type { CricketOptions, CricketOrder } from '@/domain/darts/cricket';
+import type { CricketOptions, CricketOrder, CricketScoring } from '@/domain/darts/cricket';
 import { MAX_PLAYERS, type MatchSetup, playerNames } from '@/domain/darts/match';
 import { type SavedMatchSetup, saveMatchSetup } from '@/storage/match-setup';
 
@@ -15,10 +15,18 @@ const ME = 'Moi';
 
 const STARTS = [301, 501, 701].map((value) => ({ value, label: String(value) }));
 const LEGS = [1, 2, 3].map((value) => ({ value, label: String(value) }));
-const POINTS = [
-  { value: 'with', label: 'Avec points' },
-  { value: 'without', label: 'Sans points' },
-] as const;
+const SCORINGS: { value: CricketScoring; label: string }[] = [
+  { value: 'cut-throat', label: 'Aux autres' },
+  { value: 'standard', label: 'Pour soi' },
+  { value: 'none', label: 'Sans points' },
+];
+const SCORING_HELP: Record<CricketScoring, string> = {
+  'cut-throat':
+    'Une cible que tu as fermée donne des points à ceux qui ne l’ont pas fermée. Pour gagner, ferme tout avec le moins de points.',
+  standard:
+    'Une cible que tu as fermée te rapporte des points tant qu’un adversaire ne l’a pas fermée. Pour gagner, ferme tout avec le plus de points.',
+  none: 'Le premier à tout fermer gagne.',
+};
 const ORDERS: { value: CricketOrder; label: string }[] = [
   { value: 'free', label: 'Libre' },
   { value: 'bull-last', label: 'Bull à la fin' },
@@ -97,17 +105,15 @@ export function SetupForm({
       {game === 'cricket' && (
         <Card>
           <Text variant="heading">Règles</Text>
+          <Text variant="strong">Points</Text>
           <Segmented
             label="Points"
-            options={POINTS}
-            value={cricket.points ? 'with' : 'without'}
-            onChange={(value) => setForm({ ...form, cricket: { ...cricket, points: value === 'with' } })}
+            options={SCORINGS}
+            value={cricket.scoring}
+            onChange={(scoring) => setForm({ ...form, cricket: { ...cricket, scoring } })}
           />
-          <Text variant="caption">
-            {cricket.points
-              ? 'Une cible que tu as fermée te rapporte des points tant qu’un adversaire ne l’a pas fermée. Pour gagner, ferme tout sans être derrière aux points.'
-              : 'Le premier à tout fermer gagne.'}
-          </Text>
+          <Text variant="caption">{SCORING_HELP[cricket.scoring]}</Text>
+          <Text variant="strong">Ordre</Text>
           <Segmented
             label="Ordre"
             options={ORDERS}

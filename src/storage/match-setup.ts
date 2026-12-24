@@ -14,7 +14,7 @@ const DEFAULT_SETUP: SavedMatchSetup = {
   opponents: [''],
   legsToWin: 1,
   start: 501,
-  cricket: { points: true, order: 'bull-last' },
+  cricket: { scoring: 'cut-throat', order: 'bull-last' },
 };
 
 export async function getMatchSetup(db: SQLiteDatabase): Promise<SavedMatchSetup> {

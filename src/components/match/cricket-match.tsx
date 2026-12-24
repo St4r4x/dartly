@@ -9,6 +9,7 @@ import {
   CRICKET_TARGETS,
   cricketPlayerStats,
   cricketRules,
+  type CricketScoring,
   type CricketState,
   type CricketVisit,
   isClosed,
@@ -16,7 +17,7 @@ import {
 } from '@/domain/darts/cricket';
 import { playerLegs, replayMatch } from '@/domain/darts/match';
 import { type Dart, dartLabel, isValidDart, MISS, type Multiplier } from '@/domain/darts/scoring';
-import { marksAverage, plural } from '@/domain/format';
+import { listNames, marksAverage, plural } from '@/domain/format';
 import { useSaveSession } from '@/hooks/use-save-session';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -30,6 +31,7 @@ export function CricketMatch({ names, setup, cricket }: StartedMatch) {
   const [darts, setDarts] = useState<Dart[]>([]);
   const { save, saving } = useSaveSession(undefined);
   const match = replayMatch(cricketRules(cricket), setup, darts);
+  const withPoints = cricket.scoring !== 'none';
   const undo = () => setDarts((d) => d.slice(0, -1));
   const play = (dart: Dart) => setDarts((d) => [...d, dart]);
 
@@ -40,7 +42,7 @@ export function CricketMatch({ names, setup, cricket }: StartedMatch) {
         names={names}
         winner={match.winner}
         results={stats.map((s, i) => ({
-          subtitle: plural(match.wins[i], 'manche') + (cricket.points ? `, ${plural(s.points, 'point')}` : ''),
+          subtitle: plural(match.wins[i], 'manche') + (withPoints ? `, ${plural(s.points, 'point')}` : ''),
           value: `${marksAverage(s.average)} par volée`,
         }))}
         saving={saving}
@@ -59,7 +61,9 @@ export function CricketMatch({ names, setup, cricket }: StartedMatch) {
 
   return (
     <Screen>
-      <Text style={styles.centered}>{announce(match, names, describeVisit)}</Text>
+      <Text style={styles.announce}>
+        {announce(match, names, (visit) => describeVisit(visit, names, cricket.scoring))}
+      </Text>
       <VisitSlots darts={match.players[match.turn].current} />
       <View style={styles.board}>
         {names.map((name, i) => (
@@ -68,7 +72,7 @@ export function CricketMatch({ names, setup, cricket }: StartedMatch) {
             name={name}
             player={match.players[i]}
             active={match.turn === i}
-            points={cricket.points}
+            showPoints={withPoints}
             legs={setup.legsToWin > 1 ? { won: match.wins[i], toWin: setup.legsToWin } : null}
           />
         ))}
@@ -102,29 +106,34 @@ export function CricketMatch({ names, setup, cricket }: StartedMatch) {
   );
 }
 
-function describeVisit({ marks, points }: CricketVisit): string {
+/** « 4 touches, 20 points pour Léa et Sam ». Regroupe les joueurs qui reçoivent autant de points. */
+function describeVisit({ marks, points }: CricketVisit, names: string[], scoring: CricketScoring): string {
   if (marks === 0) return 'rien';
-  return plural(marks, 'touche') + (points > 0 ? `, ${plural(points, 'point')}` : '');
+  const gifts = [...new Set(points)].filter((value) => value > 0).map((value) => {
+    const receivers = names.map((name, i) => (i === 0 ? 'toi' : name)).filter((_, i) => points[i] === value);
+    return plural(value, 'point') + (scoring === 'cut-throat' ? ` pour ${listNames(receivers)}` : '');
+  });
+  return [plural(marks, 'touche'), ...gifts].join(', ');
 }
 
 function PlayerColumn({
   name,
   player,
   active,
-  points,
+  showPoints,
   legs,
 }: {
   name: string;
   player: CricketState;
   active: boolean;
   /** Sans points, l'en-tête affiche le nombre de cibles fermées. */
-  points: boolean;
+  showPoints: boolean;
   /** null quand la partie se joue en une manche. */
   legs: { won: number; toWin: number } | null;
 }) {
   const theme = useTheme();
   const closed = CRICKET_TARGETS.filter((_, i) => isClosed(player, i)).length;
-  const summary = points ? plural(player.points, 'point') : `${closed} sur ${CRICKET_TARGETS.length}`;
+  const summary = showPoints ? plural(player.points, 'point') : `${closed} sur ${CRICKET_TARGETS.length}`;
 
   return (
     <View
@@ -144,7 +153,7 @@ function PlayerColumn({
           {name}
         </Text>
         <Text variant="heading" style={styles.points}>
-          {points ? player.points : `${closed}/${CRICKET_TARGETS.length}`}
+          {showPoints ? player.points : `${closed}/${CRICKET_TARGETS.length}`}
         </Text>
         {legs && (
           <Text variant="caption" color="accent" style={styles.legs}>
@@ -185,7 +194,8 @@ function Mark({ count }: { count: number }) {
 const ROW_HEIGHT = 52;
 
 const styles = StyleSheet.create({
-  centered: { textAlign: 'center' },
+  // Deux lignes réservées : le tableau ne bouge pas quand l'annonce est longue.
+  announce: { textAlign: 'center', minHeight: 46 },
   board: { flexDirection: 'row', gap: Spacing.xs },
   player: { flex: 1, borderWidth: 2, borderRadius: Radius.md, gap: Spacing.xs, marginVertical: -2 },
   header: { height: 68, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

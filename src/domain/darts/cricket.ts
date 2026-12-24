@@ -11,22 +11,30 @@ const BULL = CRICKET_TARGETS.length - 1;
 /** Libre, bull seulement une fois le reste fermé, ou 20, 19, 18… jusqu'au bull. */
 export type CricketOrder = 'free' | 'bull-last' | 'strict';
 
-export type CricketOptions = {
-  /** Avec points, les touches en trop rapportent tant qu'un adversaire n'a pas fermé la cible. */
-  points: boolean;
-  order: CricketOrder;
-};
+/**
+ * À qui vont les points d'une cible fermée par le lanceur mais encore ouverte ailleurs :
+ * à ses adversaires (« cut-throat », le plus petit score gagne), à lui-même (Cricket classique),
+ * ou à personne.
+ */
+export type CricketScoring = 'cut-throat' | 'standard' | 'none';
 
-export type CricketVisit = { darts: Dart[]; marks: number; points: number };
+export type CricketOptions = { scoring: CricketScoring; order: CricketOrder };
+
+export type CricketVisit = {
+  /** Touches utiles : celles qui ferment une cible ou donnent des points. */
+  marks: number;
+  /** Points donnés à chaque joueur par cette volée. */
+  points: number[];
+};
 
 export type CricketState = {
   /** Touches par cible, de 0 à MARKS_TO_CLOSE, dans l'ordre de CRICKET_TARGETS. */
   marks: number[];
   points: number;
-  /** Touches utiles : celles qui ferment une cible ou rapportent des points. */
-  usefulMarks: number;
   darts: number;
   current: Dart[];
+  /** Bilan provisoire de la volée en cours. */
+  pending: CricketVisit;
   visits: CricketVisit[];
 };
 
@@ -35,8 +43,8 @@ export const isClosed = (player: CricketState, target: number): boolean =>
 
 const hasClosedAll = (player: CricketState): boolean => CRICKET_TARGETS.every((_, i) => isClosed(player, i));
 
-/** Touches utiles d'une fléchette sur la cible d'indice `target`. */
-function countMarks(
+/** Effet d'une fléchette qui touche `hits` fois la cible d'indice `target`. */
+function resolveHits(
   options: CricketOptions,
   players: readonly CricketState[],
   turn: number,
@@ -44,13 +52,13 @@ function countMarks(
   hits: number,
 ): { closing: number; scoring: number } {
   const player = players[turn];
-  const mustCloseFirst = options.order === 'strict' ? target : options.order === 'bull-last' && target === BULL ? BULL : 0;
-  for (let i = 0; i < mustCloseFirst; i++) {
+  const required = options.order === 'strict' || (options.order === 'bull-last' && target === BULL) ? target : 0;
+  for (let i = 0; i < required; i++) {
     if (!isClosed(player, i)) return { closing: 0, scoring: 0 };
   }
   const closing = Math.min(MARKS_TO_CLOSE - player.marks[target], hits);
   const open = players.some((p, i) => i !== turn && !isClosed(p, target));
-  return { closing, scoring: options.points && open ? hits - closing : 0 };
+  return { closing, scoring: options.scoring !== 'none' && open ? hits - closing : 0 };
 }
 
 /** Vrai si toucher cette cible sert encore à quelque chose au joueur `turn`. */
@@ -60,7 +68,7 @@ export function isUseful(
   turn: number,
   target: number,
 ): boolean {
-  const { closing, scoring } = countMarks(options, players, turn, target, 1);
+  const { closing, scoring } = resolveHits(options, players, turn, target, 1);
   return closing + scoring > 0;
 }
 
@@ -69,43 +77,50 @@ export function cricketRules(options: CricketOptions): Rules<CricketState> {
     newPlayer: () => ({
       marks: CRICKET_TARGETS.map(() => 0),
       points: 0,
-      usefulMarks: 0,
       darts: 0,
-      visits: [],
       current: [],
+      pending: { marks: 0, points: [] },
+      visits: [],
     }),
 
     throwDart: (players, turn, dart) => {
-      const player = players[turn];
       const target = CRICKET_TARGETS.findIndex((t) => t === dart.segment);
       const { closing, scoring } =
-        target === -1 ? { closing: 0, scoring: 0 } : countMarks(options, players, turn, target, dart.multiplier);
+        target === -1 ? { closing: 0, scoring: 0 } : resolveHits(options, players, turn, target, dart.multiplier);
+      const gains = players.map((p, i) => {
+        const receives = options.scoring === 'cut-throat' ? i !== turn && !isClosed(p, target) : i === turn;
+        return receives ? scoring * dart.segment : 0;
+      });
 
-      const next: CricketState = {
-        marks: player.marks.map((m, i) => (i === target ? m + closing : m)),
-        points: player.points + scoring * dart.segment,
-        usefulMarks: player.usefulMarks + closing + scoring,
-        darts: player.darts + 1,
-        visits: player.visits,
-        current: [...player.current, dart],
-      };
-      if (next.current.length < 3) return next;
+      return players.map((p, i) => {
+        const points = p.points + gains[i];
+        if (i !== turn) return { ...p, points };
 
-      const before = player.visits.reduce(
-        (sum, v) => ({ marks: sum.marks + v.marks, points: sum.points + v.points }),
-        { marks: 0, points: 0 },
-      );
-      const visit = {
-        darts: next.current,
-        marks: next.usefulMarks - before.marks,
-        points: next.points - before.points,
-      };
-      return { ...next, visits: [...player.visits, visit], current: [] };
+        const current = [...p.current, dart];
+        const pending = {
+          marks: p.pending.marks + closing + scoring,
+          points: gains.map((gain, j) => gain + (p.pending.points[j] ?? 0)),
+        };
+        const over = current.length === 3;
+        return {
+          marks: p.marks.map((m, j) => (j === target ? m + closing : m)),
+          points,
+          darts: p.darts + 1,
+          current: over ? [] : current,
+          pending: over ? { marks: 0, points: [] } : pending,
+          visits: over ? [...p.visits, pending] : p.visits,
+        };
+      });
     },
 
-    // Tout fermer ne suffit pas quand on est derrière aux points. À égalité, le premier à tout fermer gagne.
-    hasWon: (players, turn) =>
-      hasClosedAll(players[turn]) && players.every((p) => p.points <= players[turn].points),
+    // Tout fermer ne suffit pas si un autre a un meilleur score. À égalité, le premier à tout fermer gagne.
+    hasWon: (players, player) => {
+      const { points } = players[player];
+      return (
+        hasClosedAll(players[player]) &&
+        players.every((p) => (options.scoring === 'cut-throat' ? points <= p.points : points >= p.points))
+      );
+    },
   };
 }
 
@@ -115,6 +130,6 @@ export type CricketPlayerStats = { darts: number; marks: number; average: number
 export function cricketPlayerStats(legs: readonly CricketState[]): CricketPlayerStats {
   const total = (value: (leg: CricketState) => number) => legs.reduce((n, leg) => n + value(leg), 0);
   const darts = total((leg) => leg.darts);
-  const marks = total((leg) => leg.usefulMarks);
+  const marks = total((leg) => [...leg.visits, leg.pending].reduce((n, visit) => n + visit.marks, 0));
   return { darts, marks, average: darts === 0 ? 0 : (marks / darts) * 3, points: total((leg) => leg.points) };
 }

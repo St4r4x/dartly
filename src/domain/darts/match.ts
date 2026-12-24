@@ -22,10 +22,10 @@ export type PlayerBase = {
 
 export type Rules<P extends PlayerBase> = {
   newPlayer: () => P;
-  /** Joue une fléchette du joueur `turn` et renvoie son nouvel état. */
-  throwDart: (players: readonly P[], turn: number, dart: Dart) => P;
-  /** Vrai si le joueur `turn` vient de gagner la manche. */
-  hasWon: (players: readonly P[], turn: number) => boolean;
+  /** Joue une fléchette du joueur `turn` et renvoie le nouvel état de tous les joueurs. */
+  throwDart: (players: readonly P[], turn: number, dart: Dart) => P[];
+  /** Vrai si ce joueur remplit les conditions pour gagner la manche. */
+  hasWon: (players: readonly P[], player: number) => boolean;
 };
 
 export type MatchState<P extends PlayerBase> = {
@@ -56,19 +56,22 @@ export function replayMatch<P extends PlayerBase>(
 
   for (const dart of darts) {
     if (state.winner !== null) break;
-    const player = rules.throwDart(state.players, state.turn, dart);
-    state.players = state.players.map((p, i) => (i === state.turn ? player : p));
+    state.players = rules.throwDart(state.players, state.turn, dart);
 
-    if (rules.hasWon(state.players, state.turn)) {
-      state.legs.push({ players: state.players, winner: state.turn });
-      state.wins[state.turn] += 1;
-      if (state.wins[state.turn] === setup.legsToWin) {
-        state.winner = state.turn;
+    // Au Cricket, une fléchette peut faire gagner un autre joueur. Celui qui lance passe en premier.
+    const winner = state.players
+      .map((_, i) => (state.turn + i) % setup.players)
+      .find((i) => rules.hasWon(state.players, i));
+    if (winner !== undefined) {
+      state.legs.push({ players: state.players, winner });
+      state.wins[winner] += 1;
+      if (state.wins[winner] === setup.legsToWin) {
+        state.winner = winner;
       } else {
         state.players = newLeg();
         state.turn = (setup.starter + state.legs.length) % setup.players;
       }
-    } else if (player.current.length === 0) {
+    } else if (state.players[state.turn].current.length === 0) {
       state.turn = (state.turn + 1) % setup.players;
     }
   }
@@ -85,8 +88,8 @@ export function playerLegs<P extends PlayerBase>(state: MatchState<P>, player: n
 export function x01Rules(start: number): Rules<X01State> {
   return {
     newPlayer: () => newX01(start),
-    throwDart: (players, turn, dart) => throwDart(players[turn], dart),
-    hasWon: (players, turn) => players[turn].finished,
+    throwDart: (players, turn, dart) => players.map((p, i) => (i === turn ? throwDart(p, dart) : p)),
+    hasWon: (players, player) => players[player].finished,
   };
 }
 
