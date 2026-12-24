@@ -8,7 +8,7 @@ export const Board = {
   wire: '#AEB8BD',
 } as const;
 
-const vise = { primary: Board.yellow, primaryPressed: '#F2B01E', onPrimary: Board.black };
+const vise = { primary: Board.yellow, onPrimary: Board.black };
 
 export const Colors = {
   light: {

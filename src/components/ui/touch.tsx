@@ -11,11 +11,10 @@ type Props = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
   /** Taille quand le doigt appuie. */
   pressedScale?: number;
-  silent?: boolean;
 };
 
 /** Zone cliquable qui s'enfonce sous le doigt, avec une légère vibration. */
-export function Touch({ style, pressedScale = 0.96, silent, onPressIn, onPressOut, ...rest }: Props) {
+export function Touch({ style, pressedScale = 0.96, onPressIn, onPressOut, ...rest }: Props) {
   const duration = useDuration();
   const [pressed, setPressed] = useState(false);
   return (
@@ -23,7 +22,7 @@ export function Touch({ style, pressedScale = 0.96, silent, onPressIn, onPressOu
       {...rest}
       onPressIn={(e) => {
         setPressed(true);
-        if (!silent) haptics.press();
+        haptics.press();
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
