@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { suggestCheckout } from './checkout';
 import { drillProgress, DRILLS, getDrill } from './drills';
 import { type Dart, dartLabel, dartScore, isValidDart, MISS } from './scoring';
-import { metricSeries, recentAverage, type Session, skillStats } from './sessions';
+import { describeMatch, metricSeries, recentAverage, type Session, skillStats } from './sessions';
 import { replayX01, x01Stats } from './x01';
 
 const T = (segment: number): Dart => ({ segment, multiplier: 3 });
@@ -108,9 +108,9 @@ describe('exercices', () => {
 describe('statistiques', () => {
   const base = { durationS: 60, planItemId: null };
   const sessions: Session[] = [
-    { ...base, id: 3, kind: 'x01', finishedAt: '2026-01-03', darts: 30, start: 501, average: 60, checkoutAttempts: 2 },
+    { ...base, id: 3, kind: 'x01', finishedAt: '2026-01-03', darts: 30, start: 501, average: 60, checkoutAttempts: 2, match: null },
     { ...base, id: 2, kind: 'drill', finishedAt: '2026-01-02', darts: 30, drillId: 't20-series', hits: 6, points: null },
-    { ...base, id: 1, kind: 'x01', finishedAt: '2026-01-01', darts: 60, start: 501, average: 30, checkoutAttempts: 1 },
+    { ...base, id: 1, kind: 'x01', finishedAt: '2026-01-01', darts: 60, start: 501, average: 30, checkoutAttempts: 1, match: null },
   ];
 
   it('calcule la réussite par compétence', () => {
@@ -124,5 +124,18 @@ describe('statistiques', () => {
 
   it('trie les points par date', () => {
     expect(metricSeries(sessions, 'average').map((p) => p.value)).toEqual([30, 60]);
+  });
+
+  it('résume une partie à plusieurs', () => {
+    const player = (name: string, legs: number) => ({ name, legs, average: 50 });
+    expect(describeMatch({ players: [player('Moi', 2), player('Léa', 1)] })).toEqual({
+      opponents: 'Léa',
+      result: 'gagné 2 à 1',
+    });
+    expect(describeMatch({ players: [player('Moi', 0), player('Léa', 1)] }).result).toBe('perdu');
+    expect(describeMatch({ players: [player('Moi', 1), player('Léa', 2), player('Sam', 0)] })).toEqual({
+      opponents: 'Léa et Sam',
+      result: 'perdu',
+    });
   });
 });

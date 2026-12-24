@@ -6,3 +6,4 @@ export { Screen } from './screen';
 export { Segmented } from './segmented';
 export { Stat, StatRow } from './stat';
 export { Text } from './text';
+export { TextField } from './text-field';

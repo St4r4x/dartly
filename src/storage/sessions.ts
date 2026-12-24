@@ -15,6 +15,7 @@ type Row = {
   start: number | null;
   average: number | null;
   checkout_attempts: number | null;
+  match_result: string | null;
 };
 
 export async function addSession(db: SQLiteDatabase, session: NewSession): Promise<void> {
@@ -23,8 +24,8 @@ export async function addSession(db: SQLiteDatabase, session: NewSession): Promi
   await db.runAsync(
     `INSERT INTO sessions
        (kind, finished_at, duration_s, darts, plan_item_id,
-        drill_id, hits, points, start, average, checkout_attempts)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        drill_id, hits, points, start, average, checkout_attempts, match_result)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     session.kind,
     session.finishedAt,
     session.durationS,
@@ -36,6 +37,7 @@ export async function addSession(db: SQLiteDatabase, session: NewSession): Promi
     x01?.start ?? null,
     x01?.average ?? null,
     x01?.checkoutAttempts ?? null,
+    x01?.match ? JSON.stringify(x01.match) : null,
   );
 }
 
@@ -61,5 +63,6 @@ function toSession(row: Row): Session {
         start: row.start!,
         average: row.average!,
         checkoutAttempts: row.checkout_attempts!,
+        match: row.match_result ? JSON.parse(row.match_result) : null,
       };
 }

@@ -5,7 +5,7 @@ Application mobile (iOS et Android) pour progresser aux fléchettes : analyse du
 ## Ce que fait l'app
 
 - **Aujourd'hui** : la prochaine séance du programme. La semaine est construite sur tes points faibles.
-- **Jouer** : 301, 501 et 701 en solo avec sorties conseillées, et six exercices (doubles, triples, simples).
+- **Jouer** : 301, 501 et 701 avec sorties conseillées, en solo ou de 2 à 4 joueurs sur le même téléphone, et six exercices (doubles, triples, simples).
 - **Lancer** : la posture est détectée sur le téléphone à partir d'une vidéo au ralenti. L'app mesure le coude, l'épaule, la durée du geste et la régularité entre les lancers.
 - **Progrès** : l'évolution de la moyenne et des réussites, et l'historique.
 

@@ -21,10 +21,27 @@ export type X01Session = SessionBase & {
   start: number;
   average: number;
   checkoutAttempts: number;
+  /** Résultat d'une partie à plusieurs, null en solo. Le reste de la session ne concerne que le propriétaire du téléphone. */
+  match: MatchResult | null;
 };
+
+/** Joueurs dans l'ordre de jeu, le propriétaire du téléphone en premier. */
+export type MatchResult = { players: { name: string; legs: number; average: number }[] };
 
 export type Session = DrillSession | X01Session;
 export type NewSession = Omit<DrillSession, 'id'> | Omit<X01Session, 'id'>;
+
+/** « Léa et Sam », « gagné 2 à 1 ». Le score n'est utile qu'à deux joueurs et en plusieurs manches. */
+export function describeMatch({ players }: MatchResult): { opponents: string; result: string } {
+  const [me, ...others] = players;
+  const names = others.map((p) => p.name);
+  const won = others.every((p) => me.legs > p.legs);
+  const score = others.length === 1 && me.legs + others[0].legs > 1 ? ` ${me.legs} à ${others[0].legs}` : '';
+  return {
+    opponents: names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`,
+    result: (won ? 'gagné' : 'perdu') + score,
+  };
+}
 
 export type SkillStat = { rate: number; darts: number };
 export type SkillStats = Record<Skill, SkillStat | null>;

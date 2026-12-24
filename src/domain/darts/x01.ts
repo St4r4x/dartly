@@ -20,51 +20,39 @@ export type X01State = {
   checkoutAttempts: number;
 };
 
+export function newX01(start: number): X01State {
+  return { start, remaining: start, visits: [], current: [], finished: false, checkoutAttempts: 0 };
+}
+
+/** Joue une fléchette (sortie double) et renvoie le nouvel état. */
+export function throwDart(state: X01State, dart: Dart): X01State {
+  if (state.finished) return state;
+  const visitStart = state.visits.at(-1)?.remainingAfter ?? state.start;
+  const darts = [...state.current, dart];
+  const left = state.remaining - dartScore(dart);
+  const finished = left === 0 && dart.multiplier === 2;
+  const bust = !finished && left < 2;
+  const remaining = bust ? visitStart : left;
+  const closed = finished || bust || darts.length === 3;
+
+  return {
+    ...state,
+    remaining,
+    finished,
+    visits: closed
+      ? [...state.visits, { darts, scored: visitStart - remaining, bust, remainingAfter: remaining }]
+      : state.visits,
+    current: closed ? [] : darts,
+    checkoutAttempts: state.checkoutAttempts + (isOneDartFinish(state.remaining) ? 1 : 0),
+  };
+}
+
 /**
- * Rejoue une partie en solo (sortie double) à partir de la liste des fléchettes.
+ * Rejoue une partie à partir de la liste des fléchettes.
  * L'état est entièrement dérivé de cette liste : annuler revient à retirer la dernière.
  */
 export function replayX01(start: number, darts: readonly Dart[]): X01State {
-  const state: X01State = {
-    start,
-    remaining: start,
-    visits: [],
-    current: [],
-    finished: false,
-    checkoutAttempts: 0,
-  };
-  let visitStart = start;
-
-  const closeVisit = (bust: boolean) => {
-    if (bust) state.remaining = visitStart;
-    state.visits.push({
-      darts: state.current,
-      scored: visitStart - state.remaining,
-      bust,
-      remainingAfter: state.remaining,
-    });
-    state.current = [];
-    visitStart = state.remaining;
-  };
-
-  for (const dart of darts) {
-    if (state.finished) break;
-    if (isOneDartFinish(state.remaining)) state.checkoutAttempts += 1;
-    state.current = [...state.current, dart];
-    const next = state.remaining - dartScore(dart);
-
-    if (next === 0 && dart.multiplier === 2) {
-      state.remaining = 0;
-      state.finished = true;
-      closeVisit(false);
-    } else if (next < 2) {
-      closeVisit(true);
-    } else {
-      state.remaining = next;
-      if (state.current.length === 3) closeVisit(false);
-    }
-  }
-  return state;
+  return darts.reduce(throwDart, newX01(start));
 }
 
 export type X01Stats = {

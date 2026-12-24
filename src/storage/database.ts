@@ -36,6 +36,8 @@ const MIGRATIONS = [
     plan TEXT NOT NULL
   );
   `,
+  // Partie à plusieurs : joueurs, manches et moyennes en JSON.
+  'ALTER TABLE sessions ADD COLUMN match_result TEXT',
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

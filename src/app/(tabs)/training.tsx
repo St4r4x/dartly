@@ -18,6 +18,10 @@ export default function TrainingScreen() {
           />
         ))}
       </Card>
+      <Card>
+        <Text variant="heading">Partie à plusieurs</Text>
+        <Row title="De 2 à 4 joueurs" subtitle="Chacun son tour, sur ce téléphone" href="/match" />
+      </Card>
       {SKILLS.map((skill) => (
         <Card key={skill}>
           <Text variant="heading">{SKILL_LABELS[skill]}</Text>

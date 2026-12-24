@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { type ChartPoint, LineChart } from '@/components/charts/line-chart';
 import { Card, Row, Screen, Segmented, Text } from '@/components/ui';
 import { getDrill } from '@/domain/darts/drills';
-import { type Metric, metricSeries, type Session } from '@/domain/darts/sessions';
+import { describeMatch, type Metric, metricSeries, type Session } from '@/domain/darts/sessions';
 import { decimal, percent, plural, shortDate } from '@/domain/format';
 import { useQuery } from '@/hooks/use-query';
 import { listSessions } from '@/storage/sessions';
@@ -94,7 +94,12 @@ function scale(highest: number, isAverage: boolean): { max: number; ticks: numbe
 function describeSession(s: Session): { title: string; subtitle: string; value: string } {
   const date = shortDate(s.finishedAt);
   if (s.kind === 'x01') {
-    return { title: String(s.start), subtitle: `${date}, ${s.darts} fléchettes`, value: decimal(s.average) };
+    const match = s.match && describeMatch(s.match);
+    return {
+      title: match ? `${s.start} contre ${match.opponents}` : String(s.start),
+      subtitle: `${date}, ${match ? match.result : `${s.darts} fléchettes`}`,
+      value: decimal(s.average),
+    };
   }
   return {
     title: getDrill(s.drillId)?.name ?? 'Exercice',

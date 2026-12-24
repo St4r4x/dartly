@@ -27,6 +27,7 @@ export function Screen({ tabTitle, headerRight, children }: Props) {
     <ScrollView
       style={{ backgroundColor: theme.background }}
       contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
       contentContainerStyle={{
         paddingTop: top + Spacing.lg,
         paddingBottom: bottom + Spacing.xl,
