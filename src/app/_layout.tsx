@@ -1,5 +1,7 @@
+import { NavigationBar } from 'expo-navigation-bar';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
+import { StatusBar } from 'expo-status-bar';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
@@ -22,6 +24,9 @@ export default function RootLayout() {
           border: theme.border,
         },
       }}>
+      {/* Sans elles, Android garde des icônes blanches, illisibles sur le thème clair. */}
+      <StatusBar style="auto" />
+      <NavigationBar style="auto" />
       <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate}>
         <Stack screenOptions={{ headerBackTitle: 'Retour', headerShadowVisible: false }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
