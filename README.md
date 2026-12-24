@@ -2,6 +2,13 @@
 
 Application mobile (iOS et Android) pour progresser aux fléchettes : analyse du lancer par vidéo, exercices, statistiques et programme de la semaine.
 
+<p align="center">
+  <img src="docs/captures/aujourdhui.png" width="200" alt="Aujourd’hui : objectif de 45 de moyenne et séance en cours">
+  <img src="docs/captures/cricket.png" width="200" alt="Cricket à trois joueurs">
+  <img src="docs/captures/finitions.png" width="200" alt="Finitions : trouver le chemin pour 93">
+  <img src="docs/captures/progres.png" width="200" alt="Progrès : évolution de la moyenne">
+</p>
+
 ## Ce que fait l'app
 
 - **Aujourd'hui** : ton objectif (moyenne ou taux de réussite), le chemin parcouru et la prochaine séance. Deux séances sur trois visent l'objectif, les autres ton point faible. Chaque exercice donne une barre à ta portée, calculée sur tes derniers résultats, et ton record à battre.
