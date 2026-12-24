@@ -60,6 +60,14 @@ const MIGRATIONS = [
   ALTER TABLE sessions_new RENAME TO sessions;
   CREATE INDEX sessions_by_date ON sessions (finished_at DESC);
   `,
+  // Entraînement aux finitions : ce que le joueur connaît, sortie par sortie.
+  `
+  CREATE TABLE checkout_reviews (
+    score INTEGER PRIMARY KEY NOT NULL,
+    box INTEGER NOT NULL,
+    due_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

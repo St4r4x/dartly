@@ -72,8 +72,16 @@ export default function TrainingScreen() {
           <Text variant="caption">De 2 à 4 joueurs, chacun son tour sur ce téléphone.</Text>
         </View>
       </Appear>
+      <Appear order={2}>
+        <View style={styles.section}>
+          <Text variant="heading">Sans fléchettes</Text>
+          <View style={styles.tiles}>
+            <Tile tone="red" title="Finitions" subtitle="Trouver le chemin jusqu’au double" href="/checkouts" />
+          </View>
+        </View>
+      </Appear>
       {SKILLS.map((skill, i) => (
-        <Appear key={skill} order={2 + i}>
+        <Appear key={skill} order={3 + i}>
           <Card>
             <View>
               <Text variant="heading">{SKILL_LABELS[skill]}</Text>

@@ -3,7 +3,7 @@ import { type Session, skillStats } from '../darts/sessions';
 import { type Level, TARGET_RATES } from './level';
 
 /** Palier de départ, tant que les résultats ne disent rien. */
-const START_STEPS: Record<Level, Step> = { beginner: 1, intermediate: 2, advanced: 3 };
+export const START_STEPS: Record<Level, Step> = { beginner: 1, intermediate: 2, advanced: 3 };
 
 /**
  * Réussites qui font changer de palier. `pass` se mesure sur les exercices faciles, où la zone est élargie,

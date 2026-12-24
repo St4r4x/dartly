@@ -54,6 +54,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="x01" options={{ title: 'Partie' }} />
           <Stack.Screen name="match" options={{ title: 'Partie' }} />
+          <Stack.Screen name="checkouts" options={{ title: 'Finitions' }} />
           <Stack.Screen name="drill/[id]" options={{ title: 'Exercice' }} />
           <Stack.Screen name="analysis/[id]" options={{ title: 'Analyse du lancer' }} />
           <Stack.Screen name="goal" options={{ title: 'Mon objectif', presentation: 'modal' }} />
