@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { Radius } from '@/constants/theme';
+import { Board, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { Text } from './text';
@@ -23,6 +23,7 @@ export function Key({ label, onPress, size = 'normal', colors, quiet, disabled, 
   const theme = useTheme();
   const large = size === 'large';
   const fill = quiet ? 'transparent' : (colors?.fill ?? theme.surface);
+  const colored = fill === Board.black ? theme.edge : fill;
   return (
     <Touch
       accessibilityRole="button"
@@ -32,7 +33,7 @@ export function Key({ label, onPress, size = 'normal', colors, quiet, disabled, 
       pressedScale={0.9}
       style={[
         styles.key,
-        { height: large ? 84 : 52, backgroundColor: fill, borderColor: quiet || !colors ? theme.border : fill },
+        { height: large ? 84 : 52, backgroundColor: fill, borderColor: quiet || !colors ? theme.border : colored },
         disabled && styles.disabled,
       ]}>
       <Text

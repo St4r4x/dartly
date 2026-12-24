@@ -6,6 +6,7 @@ import { Text } from '@/components/ui';
 import { Board, Fonts } from '@/constants/theme';
 import type { PlanItem } from '@/domain/coaching/plan';
 import { getDrill } from '@/domain/darts/drills';
+import { useTheme } from '@/hooks/use-theme';
 
 /** Dessin d'un élément du programme : zone à viser, partie ou vidéo. */
 export function PlanIcon({ item }: { item: PlanItem }) {
@@ -15,8 +16,9 @@ export function PlanIcon({ item }: { item: PlanItem }) {
 }
 
 export function ScoreIcon({ score }: { score: number | string }) {
+  const theme = useTheme();
   return (
-    <View style={[styles.round, { backgroundColor: Board.black }]}>
+    <View style={[styles.round, { backgroundColor: Board.black, borderWidth: 1.5, borderColor: theme.edge }]}>
       <Text style={styles.score}>{score}</Text>
     </View>
   );

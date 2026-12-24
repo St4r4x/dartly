@@ -62,9 +62,11 @@ export function Screen({ tone, tabTitle, headerRight, hero, overlay, children }:
         <Toned tone={tone} style={[styles.hero, { paddingTop: top + (isTab ? Spacing.md : 0) }]}>
           {/* Prolonge la couleur quand iOS laisse tirer la page vers le bas. */}
           <View style={[styles.above, { backgroundColor: toned.background }]} />
-          <Animated.View style={[styles.art, { top: (isTab ? 60 : 0) - ART / 2 }, spin]}>
-            <Wedges size={ART} color={toned.surface} opacity={0.55} />
-          </Animated.View>
+          {(isTab || hero) && (
+            <Animated.View style={[styles.art, { top: (isTab ? 60 : 0) - ART / 2 }, spin]}>
+              <Wedges size={ART} color={toned.surface} opacity={0.55} />
+            </Animated.View>
+          )}
           <View style={styles.content}>
             {isTab && (
               <View style={styles.header}>
