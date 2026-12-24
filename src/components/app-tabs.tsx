@@ -22,7 +22,8 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="throw">
         <NativeTabs.Trigger.Label>Lancer</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="figure.archery" md="sports_martial_arts" />
+        {/* Ni iOS ni Android n'ont de fléchette parmi leurs icônes. En `template`, elle prend la couleur de l'onglet. */}
+        <NativeTabs.Trigger.Icon src={require('../../assets/images/tab-dart.png')} renderingMode="template" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="progress">
         <NativeTabs.Trigger.Label>Progrès</NativeTabs.Trigger.Label>
