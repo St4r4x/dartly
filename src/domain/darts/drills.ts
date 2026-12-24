@@ -41,6 +41,17 @@ export const DRILLS: readonly Drill[] = [
     scoring: 'rate',
   },
   {
+    id: 's20-series',
+    name: 'Série au 20',
+    tagline: '10 volées sur le même numéro',
+    howTo:
+      'Dix volées sur le 20. Tout le numéro compte. Trois fléchettes dans le 20 valent déjà 60 points : c’est la base d’une bonne moyenne.',
+    skill: 'singles',
+    targets: repeat({ segment: 20, multiplier: 1 }, 10),
+    minutes: 8,
+    scoring: 'rate',
+  },
+  {
     id: 'doubles-tour',
     name: 'Tour des doubles',
     tagline: 'Chaque double, puis le bull',

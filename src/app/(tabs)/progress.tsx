@@ -1,11 +1,14 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
 import { useState } from 'react';
 
 import { type ChartPoint, LineChart } from '@/components/charts/line-chart';
 import { Card, Row, Screen, Segmented, Text } from '@/components/ui';
+import { formatMetric, type Goal } from '@/domain/coaching/goal';
 import { getDrill } from '@/domain/darts/drills';
 import { describeMatch, type Metric, metricSeries, type Session } from '@/domain/darts/sessions';
 import { marksAverage, decimal, percent, plural, shortDate } from '@/domain/format';
 import { useQuery } from '@/hooks/use-query';
+import { getGoal } from '@/storage/goal';
 import { listSessions } from '@/storage/sessions';
 
 const METRICS: { value: Metric; label: string; title: string }[] = [
@@ -16,14 +19,27 @@ const METRICS: { value: Metric; label: string; title: string }[] = [
 ];
 const HISTORY_LENGTH = 30;
 
+async function loadProgress(db: SQLiteDatabase) {
+  const [sessions, goal] = [await listSessions(db), await getGoal(db)];
+  return { sessions, goal };
+}
+
 export default function ProgressScreen() {
-  const { data: sessions } = useQuery(listSessions);
+  const { data } = useQuery(loadProgress);
+  const sessions = data?.sessions;
   const [metric, setMetric] = useState<Metric>('average');
 
   return (
     <Screen tabTitle="Progrès">
       <Segmented label="Mesure" options={METRICS} value={metric} onChange={setMetric} />
-      {sessions && <MetricChart key={`${metric}-${sessions.length}`} sessions={sessions} metric={metric} />}
+      {data && (
+        <MetricChart
+          key={`${metric}-${data.sessions.length}`}
+          sessions={data.sessions}
+          metric={metric}
+          goal={data.goal?.metric === metric ? data.goal : null}
+        />
+      )}
       {sessions && sessions.length > 0 && (
         <Card>
           <Text variant="heading">Historique</Text>
@@ -36,7 +52,7 @@ export default function ProgressScreen() {
   );
 }
 
-function MetricChart({ sessions, metric }: { sessions: Session[]; metric: Metric }) {
+function MetricChart({ sessions, metric, goal }: { sessions: Session[]; metric: Metric; goal: Goal | null }) {
   const series = metricSeries(sessions, metric);
   const [active, setActive] = useState(series.length - 1);
   const { title } = METRICS.find((m) => m.value === metric)!;
@@ -58,7 +74,7 @@ function MetricChart({ sessions, metric }: { sessions: Session[]; metric: Metric
   const format = (v: number) => (isAverage ? decimal(v) : percent(v));
   // Une session par cran : l'axe reste lisible même avec de longues pauses.
   const points: ChartPoint[] = series.map((p, i) => ({ x: i, y: p.value }));
-  const { max, ticks } = scale(Math.max(...points.map((p) => p.y)), isAverage);
+  const { max, ticks } = scale(Math.max(goal?.target ?? 0, ...points.map((p) => p.y)), isAverage);
   const last = series.length - 1;
   const xTicks = [...new Set([0, last])].map((i) => ({ x: i, label: shortDate(series[i].at) }));
 
@@ -75,6 +91,7 @@ function MetricChart({ sessions, metric }: { sessions: Session[]; metric: Metric
         yTicks={ticks}
         formatY={(v) => (isAverage ? String(v) : percent(v))}
         xTicks={xTicks}
+        goal={goal ? { y: goal.target, label: `Objectif ${formatMetric(metric, goal.target)}` } : undefined}
         activeIndex={active}
         onActiveIndexChange={setActive}
         accessibilityLabel={`${title}, ${plural(series.length, 'session')}`}

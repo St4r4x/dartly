@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { getDrill } from '../darts/drills';
-import { generatePlan, nextSession, rankWeaknesses, weekStartOf } from './plan';
+import type { Goal } from './goal';
+import { generatePlan, goalSkill, keepStarted, nextSession, rankWeaknesses, weekStartOf } from './plan';
 
 const stat = (rate: number) => ({ rate, darts: 90 });
 const measured = { singles: stat(0.5), doubles: stat(0.05), triples: stat(0.15) };
@@ -41,6 +42,53 @@ describe('programme', () => {
       'Priorité aux doubles : 5 % de réussite pour 22 % visés.',
     );
     expect(generatePlan({ ...options, stats: unknown, sessionsPerWeek: 3 }).rationale).toContain('repérage');
+  });
+
+  describe('avec un objectif', () => {
+    const goal = (metric: Goal['metric'], target: number): Goal => ({ metric, target, start: null, startedAt: '' });
+    const plan = (g: Goal, sessionsPerWeek: number) =>
+      generatePlan({ ...options, stats: measured, goal: g, sessionsPerWeek });
+
+    it('choisit la compétence qui fait avancer', () => {
+      expect(goalSkill(goal('doubles', 0.3))).toBe('doubles');
+      expect(goalSkill(goal('average', 35))).toBe('singles');
+      expect(goalSkill(goal('average', 50))).toBe('triples');
+    });
+
+    it('y consacre deux séances sur trois, et la troisième à l’autre point faible', () => {
+      const focus = (g: Goal) => plan(g, 6).sessions.map((s) => s.focus);
+      expect(focus(goal('triples', 0.3))).toEqual(['triples', 'triples', 'doubles', 'triples', 'triples', 'doubles']);
+      expect(focus(goal('doubles', 0.3))).toEqual(['doubles', 'doubles', 'triples', 'doubles', 'doubles', 'triples']);
+      expect(plan(goal('singles', 0.8), 1).sessions[0].focus).toBe('singles');
+    });
+
+    it.each(['average', 'singles', 'doubles', 'triples'] as const)('ne double aucun exercice (%s)', (metric) => {
+      for (const s of plan(goal(metric, metric === 'average' ? 30 : 0.9), 7).sessions) {
+        const ids = s.items.flatMap((i) => i.drillId ?? []);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(ids.some((id) => getDrill(id)!.skill === s.focus)).toBe(true);
+      }
+    });
+
+    it('explique la semaine', () => {
+      expect(plan(goal('average', 50), 3).rationale).toBe(
+        'Tes séances travaillent d’abord les triples, ce qui fait le plus monter ta moyenne.',
+      );
+      expect(plan(goal('doubles', 0.25), 3).rationale).toBe('Tes séances travaillent d’abord les doubles.');
+    });
+
+    it('garde les séances commencées quand l’objectif change', () => {
+      const old = plan(goal('doubles', 0.3), 3);
+      const fresh = generatePlan({
+        ...options, planId: 'p2', stats: measured, goal: goal('triples', 0.3), sessionsPerWeek: 3,
+      });
+      const mixed = keepStarted(old, fresh, new Set([old.sessions[0].items[1].id]));
+      expect(mixed.sessions.map((s) => s.focus)).toEqual(['doubles', 'triples', 'doubles']);
+      expect(mixed.sessions.map((s) => s.title)).toEqual(['Séance 1', 'Séance 2', 'Séance 3']);
+      expect(mixed.sessions[0].id).toBe(old.sessions[0].id);
+      expect(mixed.rationale).toBe(fresh.rationale);
+      expect(keepStarted(old, fresh, new Set()).sessions).toEqual(fresh.sessions);
+    });
   });
 
   it('trouve la prochaine séance à faire', () => {

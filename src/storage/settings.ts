@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-type Key = 'profile' | 'match' | 'ongoing-match';
+type Key = 'profile' | 'match' | 'ongoing-match' | 'goal';
 
 /** Lit un réglage enregistré en JSON, null s'il n'existe pas. */
 export async function readSetting<T>(db: SQLiteDatabase, key: Key): Promise<T | null> {

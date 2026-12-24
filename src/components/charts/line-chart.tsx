@@ -18,6 +18,8 @@ type Props = {
   xTicks: { x: number; label: string }[];
   /** Repère vertical nommé. */
   marker?: { x: number; label: string };
+  /** Repère horizontal nommé. Il doit tenir dans `yDomain`. */
+  goal?: { y: number; label: string };
   activeIndex: number;
   onActiveIndexChange: (index: number) => void;
   accessibilityLabel: string;
@@ -34,6 +36,7 @@ export function LineChart({
   formatY,
   xTicks,
   marker,
+  goal,
   activeIndex,
   onActiveIndexChange,
   accessibilityLabel,
@@ -119,6 +122,23 @@ export function LineChart({
               />
               <SvgText x={toX(marker.x)} y={12} fill={theme.textSecondary} fontFamily={SVG_FONT} fontSize={12} textAnchor="middle">
                 {marker.label}
+              </SvgText>
+            </G>
+          )}
+          {goal && (
+            <G>
+              <Line
+                x1={PAD.left}
+                x2={width - PAD.right}
+                y1={toY(goal.y)}
+                y2={toY(goal.y)}
+                stroke={theme.textSecondary}
+                strokeWidth={1.5}
+                strokeDasharray="6 4"
+              />
+              {/* À gauche : c'est à droite que la courbe approche de l'objectif. */}
+              <SvgText x={PAD.left + 4} y={toY(goal.y) - 6} fill={theme.textSecondary} fontFamily={SVG_FONT} fontSize={12}>
+                {goal.label}
               </SvgText>
             </G>
           )}

@@ -3,10 +3,10 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 
 import { Button, Card, Screen, Segmented, Text } from '@/components/ui';
-import { type Level, LEVEL_LABELS, TARGET_RATES } from '@/domain/coaching/plan';
+import { type Level, LEVEL_LABELS, TARGET_RATES } from '@/domain/coaching/level';
 import { percent } from '@/domain/format';
 import { useQuery } from '@/hooks/use-query';
-import { listDoneItemIds, getCurrentPlan, rebuildCurrentPlan } from '@/storage/plans';
+import { refreshCurrentPlan } from '@/storage/plans';
 import { getProfile, type Profile, saveProfile } from '@/storage/profile';
 
 const HANDS = [
@@ -31,9 +31,7 @@ function ProfileForm({ initial }: { initial: Profile }) {
   const save = async () => {
     setSaving(true);
     await saveProfile(db, profile);
-    // Une semaine pas encore commencée suit le nouveau profil. Sinon on garde ce qui est fait.
-    const [plan, done] = [await getCurrentPlan(db), await listDoneItemIds(db)];
-    if (!plan.sessions.some((s) => s.items.some((i) => done.has(i.id)))) await rebuildCurrentPlan(db);
+    await refreshCurrentPlan(db);
     router.back();
   };
 
@@ -57,7 +55,7 @@ function ProfileForm({ initial }: { initial: Profile }) {
           onChange={(level) => setProfile({ ...profile, level })}
         />
         <Text variant="caption">
-          Objectifs de réussite : {percent(targets.singles)} aux simples, {percent(targets.doubles)} aux doubles,{' '}
+          Repères de ce niveau : {percent(targets.singles)} aux simples, {percent(targets.doubles)} aux doubles,{' '}
           {percent(targets.triples)} aux triples.
         </Text>
       </Card>

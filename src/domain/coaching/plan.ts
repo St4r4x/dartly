@@ -1,20 +1,7 @@
 import { DRILLS, getDrill, type Skill, SKILL_LABELS } from '../darts/drills';
 import type { SkillStats } from '../darts/sessions';
-
-export type Level = 'beginner' | 'intermediate' | 'advanced';
-
-export const LEVEL_LABELS: Record<Level, string> = {
-  beginner: 'Débutant',
-  intermediate: 'Intermédiaire',
-  advanced: 'Confirmé',
-};
-
-/** Réussite visée par niveau. Valeurs de départ, à ajuster avec l'usage. */
-export const TARGET_RATES: Record<Level, Record<Skill, number>> = {
-  beginner: { singles: 0.35, doubles: 0.1, triples: 0.08 },
-  intermediate: { singles: 0.55, doubles: 0.22, triples: 0.17 },
-  advanced: { singles: 0.75, doubles: 0.35, triples: 0.3 },
-};
+import type { Goal } from './goal';
+import { type Level, TARGET_RATES } from './level';
 
 export type PlanItem = {
   id: string;
@@ -45,23 +32,39 @@ export function rankWeaknesses(stats: SkillStats, level: Level): Skill[] {
   return [...SKILLS].sort((a, b) => progress(a) - progress(b));
 }
 
+/**
+ * Sous cette moyenne visée, toucher le bon numéro rapporte plus que chercher les triples :
+ * deux 20 simples par volée font 40 points. Repère de départ, à ajuster avec l'usage.
+ */
+const SINGLES_AVERAGE = 40;
+
+/** Compétence qui fait le plus avancer vers l'objectif. */
+export function goalSkill({ metric, target }: Pick<Goal, 'metric' | 'target'>): Skill {
+  if (metric !== 'average') return metric;
+  return target <= SINGLES_AVERAGE ? 'singles' : 'triples';
+}
+
 export function generatePlan({
   stats,
+  goal = null,
   level,
   sessionsPerWeek,
   weekStart,
   planId,
 }: {
   stats: SkillStats;
+  goal?: Goal | null;
   level: Level;
   sessionsPerWeek: number;
   weekStart: string;
   /** Préfixe des identifiants. Il doit changer si la semaine est refaite, pour repartir de zéro. */
   planId: string;
 }): Plan {
-  const [weakest, second] = rankWeaknesses(stats, level);
-  // Le point faible revient une séance sur deux. L'autre alterne.
-  const focusOf = (i: number) => (i % 2 === 0 ? weakest : second);
+  const weaknesses = rankWeaknesses(stats, level);
+  const main = goal ? goalSkill(goal) : weaknesses[0];
+  const second = weaknesses.find((skill) => skill !== main)!;
+  // L'objectif prend deux séances sur trois. Sans objectif, le point faible revient une séance sur deux.
+  const focusOf = (i: number) => (goal ? i % 3 !== 2 : i % 2 === 0) ? main : second;
 
   const usedPerSkill: Record<Skill, number> = { singles: 0, doubles: 0, triples: 0 };
   const nextDrill = (skill: Skill) => {
@@ -80,7 +83,7 @@ export function generatePlan({
 
     if (focus !== 'singles') addDrill('clock');
     addDrill(nextDrill(focus).id);
-    if (focus === 'singles') addDrill(nextDrill(second === 'singles' ? weakest : second).id);
+    if (focus === 'singles') addDrill(nextDrill(second === 'singles' ? main : second).id);
     if (i === 0) items.push({ kind: 'throw', title: 'Filmer 3 lancers', minutes: 5 });
     items.push({ kind: 'x01', title: 'Une partie de 501', minutes: 10 });
 
@@ -92,7 +95,17 @@ export function generatePlan({
     };
   });
 
-  return { weekStart, rationale: rationale(stats, level, weakest), sessions };
+  return {
+    weekStart,
+    rationale: goal ? goalRationale(goal) : rationale(stats, level, main),
+    sessions,
+  };
+}
+
+function goalRationale(goal: Goal): string {
+  const names = SKILL_LABELS[goalSkill(goal)].toLowerCase();
+  const why = goal.metric === 'average' ? ', ce qui fait le plus monter ta moyenne' : '';
+  return `Tes séances travaillent d’abord les ${names}${why}.`;
 }
 
 function rationale(stats: SkillStats, level: Level, weakest: Skill): string {
@@ -107,6 +120,13 @@ function rationale(stats: SkillStats, level: Level, weakest: Skill): string {
   return actual >= target
     ? `Tous tes objectifs sont atteints. ${name} reste la plus petite marge : ${actual} % pour ${target} % visés.`
     : `Priorité aux ${name.toLowerCase()} : ${actual} % de réussite pour ${target} % visés.`;
+}
+
+/** Remplace les séances pas encore commencées par celles d'un nouveau programme. */
+export function keepStarted(plan: Plan, fresh: Plan, doneItemIds: ReadonlySet<string>): Plan {
+  const started = plan.sessions.filter((s) => s.items.some((i) => doneItemIds.has(i.id)));
+  const sessions = [...started, ...fresh.sessions.slice(started.length)];
+  return { ...fresh, sessions: sessions.map((s, i) => ({ ...s, title: `Séance ${i + 1}` })) };
 }
 
 /** Première séance qui contient encore un élément à faire. */

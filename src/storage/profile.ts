@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { Level } from '@/domain/coaching/plan';
+import type { Level } from '@/domain/coaching/level';
 import type { Hand } from '@/domain/throw/types';
 
 import { readSetting, writeSetting } from './settings';
