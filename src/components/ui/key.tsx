@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
 
 import { Board, Radius } from '@/constants/theme';
+import { useCompact } from '@/hooks/use-compact';
 import { useTheme } from '@/hooks/use-theme';
 
 import { Text } from './text';
@@ -18,10 +19,18 @@ type Props = {
   accessibilityLabel?: string;
 };
 
+/** Hauteur d'une touche normale, réduite sur un écran bas. */
+export function useKeyHeight(): number {
+  return useCompact() ? 44 : 52;
+}
+
 /** Touche de saisie. Se partage la largeur avec ses voisines. */
 export function Key({ label, onPress, size = 'normal', colors, quiet, disabled, accessibilityLabel }: Props) {
   const theme = useTheme();
+  const keyHeight = useKeyHeight();
+  const largeHeight = useCompact() ? 64 : 84;
   const large = size === 'large';
+  const height = large ? largeHeight : keyHeight;
   const fill = quiet ? 'transparent' : (colors?.fill ?? theme.surface);
   const colored = fill === Board.black ? theme.edge : fill;
   return (
@@ -33,7 +42,7 @@ export function Key({ label, onPress, size = 'normal', colors, quiet, disabled, 
       pressedScale={0.9}
       style={[
         styles.key,
-        { height: large ? 84 : 52, backgroundColor: fill, borderColor: quiet || !colors ? theme.border : colored },
+        { height, backgroundColor: fill, borderColor: quiet || !colors ? theme.border : colored },
         disabled && styles.disabled,
       ]}>
       <Text

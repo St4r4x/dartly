@@ -17,6 +17,7 @@ import type { Dart } from '@/domain/darts/scoring';
 import { decimal, plural } from '@/domain/format';
 import { useMatchDarts } from '@/hooks/use-match-darts';
 import { useSaveSession } from '@/hooks/use-save-session';
+import { useCompact } from '@/hooks/use-compact';
 import { ToneContext } from '@/hooks/use-theme';
 import type { OngoingMatch } from '@/storage/ongoing-match';
 
@@ -128,7 +129,8 @@ function PlayerScore({
 }) {
   const theme = active ? Tones.green : Tones.black;
   const won = legs === null ? '' : plural(legs, 'manche');
-  const size = crowded ? 52 : 84;
+  const compact = useCompact();
+  const size = crowded ? 52 : compact ? 64 : 84;
   return (
     <ToneContext value={theme}>
       <Animated.View

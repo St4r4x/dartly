@@ -19,6 +19,7 @@ import { suggestCheckout } from '@/domain/darts/checkout';
 import { type Dart, dartLabel } from '@/domain/darts/scoring';
 import { replayX01, throwDart, x01Stats } from '@/domain/darts/x01';
 import { decimal, percent } from '@/domain/format';
+import { useCompact } from '@/hooks/use-compact';
 import { useQuery } from '@/hooks/use-query';
 import { useSaveSession } from '@/hooks/use-save-session';
 import { listSessions } from '@/storage/sessions';
@@ -30,6 +31,7 @@ export default function X01Screen() {
   const [darts, setDarts] = useState<Dart[]>([]);
   const { save, saving } = useSaveSession(params.planItemId);
   const { callout, show } = useCallout();
+  const compact = useCompact();
 
   const { data: sessions } = useQuery(listSessions);
   const aim = sessions ? averageAim(sessions) : null;
@@ -104,11 +106,11 @@ export default function X01Screen() {
         <>
           <View style={styles.board}>
             <View accessible accessibilityLabel={`Reste ${game.remaining}`} style={styles.score}>
-              <RollingNumber value={game.remaining} size={148} color="#FFFFFF" />
+              <RollingNumber value={game.remaining} size={compact ? 104 : 148} color="#FFFFFF" />
             </View>
             <View style={styles.stats}>
               <Stat label="Moyenne" value={decimal(stats.average)} />
-              <Stat label="Meilleure volée" value={lastVisit ? String(stats.best) : '–'} />
+              {!compact && <Stat label="Meilleure volée" value={lastVisit ? String(stats.best) : '–'} />}
             </View>
           </View>
           <View style={styles.advice}>

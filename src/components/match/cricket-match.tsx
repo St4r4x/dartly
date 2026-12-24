@@ -8,7 +8,7 @@ import { haptics } from '@/components/effects/haptics';
 import { RollingNumber } from '@/components/effects/rolling-number';
 import { cricketCallout, matchCallout } from '@/components/effects/visit-effects';
 import { KeepAwake } from '@/components/keep-awake';
-import { Key, Screen, Text } from '@/components/ui';
+import { Key, Screen, Text, useKeyHeight } from '@/components/ui';
 import { VisitSlots } from '@/components/visit-slots';
 import { Board, Fonts, Radius, Spacing, Tones } from '@/constants/theme';
 import {
@@ -163,6 +163,8 @@ function PlayerColumn({
   legs: { won: number; toWin: number } | null;
 }) {
   const base = useTheme();
+  // Chaque case fait face à sa rangée de touches.
+  const rowHeight = useKeyHeight();
   const theme = active ? Tones.green : base;
   const closed = CRICKET_TARGETS.filter((_, i) => isClosed(player, i)).length;
   const summary = showPoints ? plural(player.points, 'point') : `${closed} sur ${CRICKET_TARGETS.length}`;
@@ -205,7 +207,7 @@ function PlayerColumn({
             accessibilityLabel={`${name}, ${segment === 25 ? 'bull' : segment} : ${
               isClosed(player, i) ? 'fermé' : plural(player.marks[i], 'touche')
             }`}
-            style={styles.cell}>
+            style={[styles.cell, { height: rowHeight }]}>
             <Mark key={player.marks[i]} count={player.marks[i]} />
           </View>
         ))}
@@ -244,8 +246,6 @@ const drawn = css.create({
   },
 });
 
-const ROW_HEIGHT = 52;
-
 const styles = StyleSheet.create({
   // Deux lignes réservées : le tableau ne bouge pas quand l'annonce est longue.
   announce: { textAlign: 'center', minHeight: 46 },
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
   header: { height: 68, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   name: { fontFamily: Fonts.strong },
   legs: { fontSize: 11, lineHeight: 14 },
-  cell: { height: ROW_HEIGHT, alignItems: 'center', justifyContent: 'center' },
+  cell: { alignItems: 'center', justifyContent: 'center' },
   keys: { width: 176, gap: Spacing.xs },
   keyRow: { flexDirection: 'row', gap: Spacing.xs },
   noKey: { flex: 1 },

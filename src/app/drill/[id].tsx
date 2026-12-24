@@ -43,7 +43,7 @@ export default function DrillScreen() {
 }
 
 function DrillRunner({ drill, planItemId }: { drill: Drill; planItemId: string | undefined }) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const still = useReducedMotion();
   const [hits, setHits] = useState<number[]>([]);
   const [landing, setLanding] = useState<{ target: Dart; hits: number } | null>(null);
@@ -126,7 +126,7 @@ function DrillRunner({ drill, planItemId }: { drill: Drill; planItemId: string |
         <>
           <VolleyStrip hits={hits} count={drill.targets.length} />
           <View style={styles.board}>
-            <Dartboard target={shown} size={Math.min(width - 2 * Spacing.lg, 300)} landed={landing?.hits ?? null} />
+            <Dartboard target={shown} size={Math.min(width - 2 * Spacing.lg, 300, Math.max(180, height - 460))} landed={landing?.hits ?? null} />
           </View>
           <View style={styles.aim}>
             <Text variant="display">{targetLabel(shown)}</Text>

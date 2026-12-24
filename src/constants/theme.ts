@@ -49,7 +49,7 @@ export type ThemeColor = keyof Theme;
 /** Les grands aplats de couleur. Chacun remplace tout le thème pour ce qui est posé dessus. */
 export type Tone = 'green' | 'red' | 'black' | 'sisal';
 
-const onDark = { ...vise, text: '#FFFFFF', accent: Board.yellow, onAccent: Board.black, warn: Board.yellow };
+const onDark = { ...vise, text: '#FFFFFF', accent: Board.yellow, onAccent: Board.black, warn: '#FFF3D0' };
 
 export const Tones: Record<Tone, Theme> = {
   green: {
@@ -72,7 +72,7 @@ export const Tones: Record<Tone, Theme> = {
     border: '#DB6A61',
     edge: Board.black,
     textSecondary: '#FFF0EE',
-    accent: '#FFEBB0',
+    accent: '#FFF3D0',
     accentSoft: '#B02C23',
     danger: '#FFFFFF',
   },
