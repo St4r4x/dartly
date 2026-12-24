@@ -10,6 +10,7 @@ export default function AppTabs() {
       backgroundColor={theme.surface}
       indicatorColor={theme.accentSoft}
       tintColor={theme.accent}
+      labelVisibilityMode="labeled"
       labelStyle={{ default: { fontFamily: Fonts.strong }, selected: { fontFamily: Fonts.strong, color: theme.accent } }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Aujourd’hui</NativeTabs.Trigger.Label>

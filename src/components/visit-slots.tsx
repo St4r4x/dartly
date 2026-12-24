@@ -85,7 +85,8 @@ const styles = {
     pulse: {
       animationName: { from: { opacity: 1 }, '50%': { opacity: 0.35 }, to: { opacity: 1 } },
       animationDuration: 1400,
-      animationIterationCount: 'infinite',
+      // Quelques battements suffisent : l'écran reste allumé toute la partie, autant ménager la batterie.
+      animationIterationCount: 3,
       animationTimingFunction: 'ease-in-out',
     },
   }),

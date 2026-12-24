@@ -71,7 +71,7 @@ export function Dartboard({ target, size, landed }: Props) {
           landed === null && !still && {
             animationName: { from: { opacity: 1 }, '50%': { opacity: 0.55 }, to: { opacity: 1 } },
             animationDuration: 1300,
-            animationIterationCount: 'infinite',
+            animationIterationCount: 3,
             animationTimingFunction: 'ease-in-out',
           },
         ]}>
