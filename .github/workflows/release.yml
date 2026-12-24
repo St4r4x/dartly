@@ -21,6 +21,7 @@ jobs:
     timeout-minutes: 60
     env:
       EXPO_NO_TELEMETRY: '1'
+      NODE_ENV: production
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,7 +34,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: npm ci
+      - run: npm ci --include=dev
       # L'app compare ce numéro à celui de la dernière version publiée.
       - name: Numéroter la version
         run: |
@@ -42,7 +43,10 @@ jobs:
           mv app.tmp app.json
           jq -r .expo.version app.json
       - run: npx expo prebuild --platform android --no-install
-      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain
+      # La mémoire prévue par défaut ne suffit pas à une compilation complète.
+      - run: >-
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a
+          "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" --console=plain
         working-directory: android
       - uses: actions/upload-artifact@v7
         with:
