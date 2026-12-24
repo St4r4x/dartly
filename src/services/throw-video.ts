@@ -1,4 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
+import { Platform } from 'react-native';
 
 import { analyzeThrows } from '@/domain/throw/analyze';
 import type { AnalysisResult, Hand } from '@/domain/throw/types';
@@ -18,15 +19,21 @@ export async function pickThrowVideo(source: 'library' | 'camera'): Promise<stri
   };
   if (source === 'camera') {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) throw new CameraPermissionError();
+    if (!permission.granted) throw new MediaPermissionError();
     const result = await ImagePicker.launchCameraAsync(options);
     return result.canceled ? null : result.assets[0].uri;
+  }
+  // iOS exige cet accès pour lire le fichier d'origine. Android ouvre son sélecteur sans permission.
+  if (Platform.OS === 'ios') {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) throw new MediaPermissionError();
   }
   const result = await ImagePicker.launchImageLibraryAsync(options);
   return result.canceled ? null : result.assets[0].uri;
 }
 
-export class CameraPermissionError extends Error {}
+/** Accès à l'appareil photo ou à la vidéothèque refusé. */
+export class MediaPermissionError extends Error {}
 
 export async function analyzeThrowVideo(
   uri: string,

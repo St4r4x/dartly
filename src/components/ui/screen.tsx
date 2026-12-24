@@ -1,14 +1,14 @@
 import type { PropsWithChildren } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MAX_CONTENT_WIDTH, Spacing, TAB_BAR_INSET } from '@/constants/theme';
+import { MAX_CONTENT_WIDTH, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { Text } from './text';
 
 type Props = PropsWithChildren<{
-  /** Écran d'onglet : affiche son titre et laisse la place à la barre d'onglets. */
+  /** Écran d'onglet : il n'a pas d'en-tête natif, le titre s'affiche dans la page. */
   tabTitle?: string;
   headerRight?: React.ReactNode;
 }>;
@@ -17,14 +17,19 @@ export function Screen({ tabTitle, headerRight, children }: Props) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const isTab = tabTitle !== undefined;
+  // iOS ajuste lui-même le contenu d'un ScrollView (encoche, barre d'onglets).
+  // Sur Android, les onglets natifs réservent déjà le bas, et l'en-tête natif le haut.
+  const manual = Platform.OS !== 'ios';
+  const top = manual && isTab ? insets.top : 0;
+  const bottom = manual && !isTab ? insets.bottom : 0;
 
   return (
     <ScrollView
       style={{ backgroundColor: theme.background }}
-      contentInsetAdjustmentBehavior="never"
+      contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{
-        paddingTop: isTab ? insets.top + Spacing.lg : Spacing.lg,
-        paddingBottom: insets.bottom + Spacing.xl + (isTab ? TAB_BAR_INSET : 0),
+        paddingTop: top + Spacing.lg,
+        paddingBottom: bottom + Spacing.xl,
         paddingHorizontal: Spacing.lg,
       }}>
       <View style={styles.content}>

@@ -6,6 +6,7 @@ Pod::Spec.new do |s|
   s.author         = 'Dartly'
   s.homepage       = 'https://github.com/st4r4x/dartly'
   s.platforms      = { :ios => '16.4' }
+  s.swift_version  = '5.9'
   s.source         = { git: '' }
   s.static_framework = true
 

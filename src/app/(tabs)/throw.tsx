@@ -11,8 +11,8 @@ import { useQuery } from '@/hooks/use-query';
 import { useTheme } from '@/hooks/use-theme';
 import {
   analyzeThrowVideo,
-  CameraPermissionError,
   isPoseDetectorAvailable,
+  MediaPermissionError,
   pickThrowVideo,
 } from '@/services/throw-video';
 import { addAnalysis, listAnalyses } from '@/storage/analyses';
@@ -53,8 +53,8 @@ export default function ThrowScreen() {
     } catch (error) {
       console.error('Throw analysis failed', error);
       setProblem(
-        error instanceof CameraPermissionError
-          ? { title: 'Appareil photo bloqué', detail: 'Autorise l’accès dans les réglages du téléphone.' }
+        error instanceof MediaPermissionError
+          ? { title: 'Accès refusé', detail: 'Autorise l’appareil photo et les photos dans les réglages du téléphone.' }
           : { title: 'Vidéo illisible', detail: error instanceof Error ? error.message : String(error) },
       );
     } finally {

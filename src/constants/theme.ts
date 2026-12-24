@@ -38,8 +38,6 @@ export type ThemeColor = keyof Theme;
 export const Spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const Radius = { sm: 8, md: 12, lg: 16 } as const;
 
-/** Place prise par la barre d'onglets native, qui flotte au-dessus du contenu. */
-export const TAB_BAR_INSET = Platform.select({ ios: 50, android: 80 }) ?? 0;
 /** Sur le web, un texte SVG n'hérite pas de la police de l'app. */
 export const SVG_FONT = Platform.select({ web: 'system-ui, sans-serif' });
 

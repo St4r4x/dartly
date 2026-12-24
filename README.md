@@ -59,3 +59,4 @@ npm run lint
 - **Seuils à recaler** : les repères de `src/domain/throw/findings.ts` et `TARGET_RATES` dans `src/domain/coaching/plan.ts` sont des valeurs de départ, pas des normes validées.
 - **Lâcher estimé** : il est placé au pic de vitesse du poignet. Les doigts et la fléchette ne sont pas suivis.
 - **Cadence** : sous 100 images par seconde, les durées ne sont pas fiables. L'app prévient.
+- **Module natif jamais essayé sur un téléphone** : la partie Android compile, la partie iOS n'a pas encore été compilée.
