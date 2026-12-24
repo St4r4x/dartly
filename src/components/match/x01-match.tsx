@@ -1,27 +1,28 @@
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DartPad } from '@/components/dart-pad';
+import { KeepAwake } from '@/components/keep-awake';
 import { Screen, Text } from '@/components/ui';
 import { VisitSlots } from '@/components/visit-slots';
 import { Radius, Spacing } from '@/constants/theme';
 import { suggestCheckout } from '@/domain/darts/checkout';
 import { playerLegs, replayMatch, x01PlayerStats, x01Rules } from '@/domain/darts/match';
-import { type Dart, dartLabel } from '@/domain/darts/scoring';
+import { dartLabel } from '@/domain/darts/scoring';
 import { decimal, plural } from '@/domain/format';
+import { useMatchDarts } from '@/hooks/use-match-darts';
 import { useSaveSession } from '@/hooks/use-save-session';
 import { useTheme } from '@/hooks/use-theme';
+import type { OngoingMatch } from '@/storage/ongoing-match';
 
 import { announce } from './announce';
 import { MatchEnd } from './match-end';
-import type { StartedMatch } from './setup-form';
 
-export function X01Match({ names, setup, start }: StartedMatch) {
-  const [darts, setDarts] = useState<Dart[]>([]);
+export function X01Match({ initial }: { initial: OngoingMatch }) {
+  const { names, setup, start } = initial;
+  const { darts, play, undo } = useMatchDarts(initial);
   const { save, saving } = useSaveSession(undefined);
   const match = replayMatch(x01Rules(start), setup, darts);
   const stats = names.map((_, i) => x01PlayerStats(playerLegs(match, i)));
-  const undo = () => setDarts((d) => d.slice(0, -1));
 
   if (match.winner !== null) {
     return (
@@ -52,6 +53,7 @@ export function X01Match({ names, setup, start }: StartedMatch) {
   const checkout = suggestCheckout(player.remaining, 3 - player.current.length);
   return (
     <Screen>
+      <KeepAwake />
       <View style={styles.board}>
         {names.map((name, i) => (
           <PlayerScore
@@ -73,7 +75,7 @@ export function X01Match({ names, setup, start }: StartedMatch) {
         </Text>
       </View>
       <VisitSlots darts={player.current} />
-      <DartPad onDart={(dart) => setDarts((d) => [...d, dart])} onUndo={undo} canUndo={darts.length > 0} />
+      <DartPad onDart={play} onUndo={undo} canUndo={darts.length > 0} />
     </Screen>
   );
 }

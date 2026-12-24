@@ -5,7 +5,7 @@ Application mobile (iOS et Android) pour progresser aux fléchettes : analyse du
 ## Ce que fait l'app
 
 - **Aujourd'hui** : la prochaine séance du programme. La semaine est construite sur tes points faibles.
-- **Jouer** : 301, 501 et 701 avec sorties conseillées, en solo ou de 2 à 4 joueurs sur le même téléphone, le Cricket (points aux autres, pour soi ou sans points ; ordre libre ou imposé), et six exercices (doubles, triples, simples).
+- **Jouer** : 301, 501 et 701 avec sorties conseillées, en solo ou de 2 à 4 joueurs sur le même téléphone, le Cricket (points aux autres, pour soi ou sans points ; ordre libre ou imposé), et six exercices (doubles, triples, simples). Une partie à plusieurs interrompue se reprend là où elle en était.
 - **Lancer** : la posture est détectée sur le téléphone à partir d'une vidéo au ralenti. L'app mesure le coude, l'épaule, la durée du geste et la régularité entre les lancers.
 - **Progrès** : l'évolution de la moyenne et des réussites, et l'historique.
 
@@ -59,4 +59,4 @@ npm run lint
 - **Seuils à recaler** : les repères de `src/domain/throw/findings.ts` et `TARGET_RATES` dans `src/domain/coaching/plan.ts` sont des valeurs de départ, pas des normes validées.
 - **Lâcher estimé** : il est placé au pic de vitesse du poignet. Les doigts et la fléchette ne sont pas suivis.
 - **Cadence** : sous 100 images par seconde, les durées ne sont pas fiables. L'app prévient.
-- **Module natif jamais essayé sur un téléphone** : la partie Android compile, la partie iOS n'a pas encore été compilée.
+- **Analyse vidéo jamais essayée sur un téléphone** : l'app tourne sur Android, mais sans essai de la détection de posture sur une vraie vidéo. La partie iOS n'a pas encore été compilée.

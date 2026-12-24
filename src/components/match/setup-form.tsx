@@ -4,11 +4,11 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, Segmented, Text, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import type { CricketOptions, CricketOrder, CricketScoring } from '@/domain/darts/cricket';
-import { MAX_PLAYERS, type MatchSetup, playerNames } from '@/domain/darts/match';
+import type { CricketOrder, CricketScoring } from '@/domain/darts/cricket';
+import { MAX_PLAYERS, playerNames } from '@/domain/darts/match';
+import { listNames } from '@/domain/format';
 import { type SavedMatchSetup, saveMatchSetup } from '@/storage/match-setup';
-
-export type StartedMatch = { names: string[]; setup: MatchSetup; start: number; cricket: CricketOptions };
+import type { OngoingMatch } from '@/storage/ongoing-match';
 
 /** Le propriétaire du téléphone est toujours le premier joueur : ses fléchettes comptent dans ses progrès. */
 const ME = 'Moi';
@@ -41,11 +41,14 @@ const ORDER_HELP: Record<CricketOrder, string> = {
 export function SetupForm({
   game,
   initial,
+  ongoing,
   onStart,
 }: {
-  game: 'x01' | 'cricket';
+  game: OngoingMatch['game'];
   initial: SavedMatchSetup;
-  onStart: (match: StartedMatch) => void;
+  /** Partie en cours, que la première fléchette de la nouvelle remplacera. */
+  ongoing: OngoingMatch | null;
+  onStart: (match: OngoingMatch) => void;
 }) {
   const db = useSQLiteContext();
   const [form, setForm] = useState(initial);
@@ -59,7 +62,7 @@ export function SetupForm({
     if (!names) return;
     // Sans gravité si l'écriture échoue : les réglages seront à refaire la prochaine fois.
     saveMatchSetup(db, form).catch((e) => console.warn('Saving the match setup failed', e));
-    onStart({ names, setup: { players: names.length, starter, legsToWin }, start, cricket });
+    onStart({ game, names, setup: { players: names.length, starter, legsToWin }, start, cricket, darts: [] });
   };
 
   return (
@@ -155,6 +158,11 @@ export function SetupForm({
         />
         <Text variant="caption">Le premier lanceur change ensuite à chaque manche.</Text>
       </Card>
+      {ongoing && (
+        <Text color="textSecondary">
+          Cette partie remplacera celle en cours contre {listNames(ongoing.names.slice(1))}.
+        </Text>
+      )}
       <Button title="Commencer" onPress={begin} disabled={!names} />
     </>
   );

@@ -1,12 +1,21 @@
+import { useSQLiteContext } from 'expo-sqlite';
+
+import { OngoingCard } from '@/components/match/ongoing-card';
 import { Card, Row, Screen, Text } from '@/components/ui';
 import { DRILLS, type Skill, SKILL_LABELS } from '@/domain/darts/drills';
+import { useQuery } from '@/hooks/use-query';
+import { clearOngoingMatch, getOngoingMatch } from '@/storage/ongoing-match';
 
 const STARTS = [301, 501, 701];
 const SKILLS: Skill[] = ['doubles', 'triples', 'singles'];
 
 export default function TrainingScreen() {
+  const db = useSQLiteContext();
+  const { data: ongoing, reload } = useQuery(getOngoingMatch);
+
   return (
     <Screen tabTitle="Jouer">
+      {ongoing && <OngoingCard match={ongoing} onAbandon={() => clearOngoingMatch(db).then(reload)} />}
       <Card>
         <Text variant="heading">Partie en solo</Text>
         {STARTS.map((start) => (

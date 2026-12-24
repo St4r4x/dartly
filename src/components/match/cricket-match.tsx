@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 
+import { KeepAwake } from '@/components/keep-awake';
 import { Key, Screen, Text } from '@/components/ui';
 import { VisitSlots } from '@/components/visit-slots';
 import { Radius, Spacing } from '@/constants/theme';
@@ -16,24 +16,24 @@ import {
   isUseful,
 } from '@/domain/darts/cricket';
 import { playerLegs, replayMatch } from '@/domain/darts/match';
-import { type Dart, dartLabel, isValidDart, MISS, type Multiplier } from '@/domain/darts/scoring';
+import { dartLabel, isValidDart, MISS, type Multiplier } from '@/domain/darts/scoring';
 import { listNames, marksAverage, plural } from '@/domain/format';
+import { useMatchDarts } from '@/hooks/use-match-darts';
 import { useSaveSession } from '@/hooks/use-save-session';
 import { useTheme } from '@/hooks/use-theme';
+import type { OngoingMatch } from '@/storage/ongoing-match';
 
 import { announce } from './announce';
 import { MatchEnd } from './match-end';
-import type { StartedMatch } from './setup-form';
 
 const MULTIPLIERS: Multiplier[] = [1, 2, 3];
 
-export function CricketMatch({ names, setup, cricket }: StartedMatch) {
-  const [darts, setDarts] = useState<Dart[]>([]);
+export function CricketMatch({ initial }: { initial: OngoingMatch }) {
+  const { names, setup, cricket } = initial;
+  const { darts, play, undo } = useMatchDarts(initial);
   const { save, saving } = useSaveSession(undefined);
   const match = replayMatch(cricketRules(cricket), setup, darts);
   const withPoints = cricket.scoring !== 'none';
-  const undo = () => setDarts((d) => d.slice(0, -1));
-  const play = (dart: Dart) => setDarts((d) => [...d, dart]);
 
   if (match.winner !== null) {
     const stats = names.map((_, i) => cricketPlayerStats(playerLegs(match, i)));
@@ -61,6 +61,7 @@ export function CricketMatch({ names, setup, cricket }: StartedMatch) {
 
   return (
     <Screen>
+      <KeepAwake />
       <Text style={styles.announce}>
         {announce(match, names, (visit) => describeVisit(visit, names, cricket.scoring))}
       </Text>

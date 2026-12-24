@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DartPad } from '@/components/dart-pad';
+import { KeepAwake } from '@/components/keep-awake';
 import { Button, Card, Screen, StatRow, Text } from '@/components/ui';
 import { VisitSlots } from '@/components/visit-slots';
 import { suggestCheckout } from '@/domain/darts/checkout';
@@ -61,6 +62,7 @@ export default function X01Screen() {
 
   return (
     <Screen>
+      <KeepAwake />
       <View style={styles.score}>
         <Text variant="display" accessibilityLabel={`Reste ${game.remaining}`}>
           {game.remaining}

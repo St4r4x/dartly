@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Dartboard } from '@/components/dartboard';
+import { KeepAwake } from '@/components/keep-awake';
 import { Button, Card, Key, Screen, StatRow, Text } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { type Drill, drillProgress, getDrill, targetLabel } from '@/domain/darts/drills';
@@ -69,6 +70,7 @@ function DrillRunner({ drill, planItemId }: { drill: Drill; planItemId: string |
 
   return (
     <Screen>
+      <KeepAwake />
       {hits.length === 0 && <Text color="textSecondary">{drill.howTo}</Text>}
       <View style={styles.board}>
         <Dartboard target={progress.target} size={Math.min(width - 2 * Spacing.lg, 300)} />
