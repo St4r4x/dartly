@@ -4,7 +4,7 @@ import type { NewSession, Session } from '@/domain/darts/sessions';
 
 type Row = {
   id: number;
-  kind: 'drill' | 'x01';
+  kind: Session['kind'];
   finished_at: string;
   duration_s: number;
   darts: number;
@@ -21,6 +21,7 @@ type Row = {
 export async function addSession(db: SQLiteDatabase, session: NewSession): Promise<void> {
   const drill = session.kind === 'drill' ? session : null;
   const x01 = session.kind === 'x01' ? session : null;
+  const game = session.kind === 'drill' ? null : session;
   await db.runAsync(
     `INSERT INTO sessions
        (kind, finished_at, duration_s, darts, plan_item_id,
@@ -35,9 +36,9 @@ export async function addSession(db: SQLiteDatabase, session: NewSession): Promi
     drill?.hits ?? null,
     drill?.points ?? null,
     x01?.start ?? null,
-    x01?.average ?? null,
+    game?.average ?? null,
     x01?.checkoutAttempts ?? null,
-    x01?.match ? JSON.stringify(x01.match) : null,
+    game?.match ? JSON.stringify(game.match) : null,
   );
 }
 
@@ -55,14 +56,20 @@ function toSession(row: Row): Session {
     darts: row.darts,
     planItemId: row.plan_item_id,
   };
-  return row.kind === 'drill'
-    ? { ...base, kind: 'drill', drillId: row.drill_id!, hits: row.hits!, points: row.points }
-    : {
+  const match = row.match_result ? JSON.parse(row.match_result) : null;
+  switch (row.kind) {
+    case 'drill':
+      return { ...base, kind: 'drill', drillId: row.drill_id!, hits: row.hits!, points: row.points };
+    case 'x01':
+      return {
         ...base,
         kind: 'x01',
         start: row.start!,
         average: row.average!,
         checkoutAttempts: row.checkout_attempts!,
-        match: row.match_result ? JSON.parse(row.match_result) : null,
+        match,
       };
+    case 'cricket':
+      return { ...base, kind: 'cricket', average: row.average!, match };
+  }
 }

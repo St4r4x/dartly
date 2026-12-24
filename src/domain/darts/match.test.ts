@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { type MatchSetup, playerNames, playerStats, replayMatch } from './match';
+import { type MatchSetup, playerLegs, playerNames, replayMatch as replay, x01PlayerStats, x01Rules } from './match';
 import { type Dart, MISS } from './scoring';
 
 const T = (segment: number): Dart => ({ segment, multiplier: 3 });
 const D = (segment: number): Dart => ({ segment, multiplier: 2 });
 const S = (segment: number): Dart => ({ segment, multiplier: 1 });
 
-const setup: MatchSetup = { start: 301, players: 2, starter: 0, legsToWin: 1 };
+const setup: MatchSetup = { players: 2, starter: 0, legsToWin: 1 };
+const replayMatch = (s: MatchSetup, darts: Dart[]) => replay(x01Rules(301), s, darts);
+const playerStats = (state: ReturnType<typeof replayMatch>, player: number) =>
+  x01PlayerStats(playerLegs(state, player));
 const V180 = [T(20), T(20), T(20)];
 const OUT_121 = [T(20), T(11), D(14)];
 const MISSES = [MISS, MISS, MISS];

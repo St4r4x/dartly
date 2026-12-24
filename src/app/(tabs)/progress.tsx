@@ -4,7 +4,7 @@ import { type ChartPoint, LineChart } from '@/components/charts/line-chart';
 import { Card, Row, Screen, Segmented, Text } from '@/components/ui';
 import { getDrill } from '@/domain/darts/drills';
 import { describeMatch, type Metric, metricSeries, type Session } from '@/domain/darts/sessions';
-import { decimal, percent, plural, shortDate } from '@/domain/format';
+import { marksAverage, decimal, percent, plural, shortDate } from '@/domain/format';
 import { useQuery } from '@/hooks/use-query';
 import { listSessions } from '@/storage/sessions';
 
@@ -99,6 +99,14 @@ function describeSession(s: Session): { title: string; subtitle: string; value: 
       title: match ? `${s.start} contre ${match.opponents}` : String(s.start),
       subtitle: `${date}, ${match ? match.result : `${s.darts} fléchettes`}`,
       value: decimal(s.average),
+    };
+  }
+  if (s.kind === 'cricket') {
+    const { opponents, result } = describeMatch(s.match);
+    return {
+      title: `Cricket contre ${opponents}`,
+      subtitle: `${date}, ${result}`,
+      value: marksAverage(s.average),
     };
   }
   return {

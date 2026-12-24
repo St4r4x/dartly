@@ -3,11 +3,11 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Alert } from 'react-native';
 
-import type { DrillSession, X01Session } from '@/domain/darts/sessions';
+import type { CricketSession, DrillSession, X01Session } from '@/domain/darts/sessions';
 import { addSession } from '@/storage/sessions';
 
 type Managed = 'id' | 'finishedAt' | 'durationS' | 'planItemId';
-type Result = Omit<DrillSession, Managed> | Omit<X01Session, Managed>;
+type Result = Omit<DrillSession, Managed> | Omit<X01Session, Managed> | Omit<CricketSession, Managed>;
 
 /** Chronomètre la session depuis l'ouverture de l'écran, l'enregistre puis revient en arrière. */
 export function useSaveSession(planItemId: string | undefined) {

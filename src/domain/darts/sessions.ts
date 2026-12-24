@@ -25,11 +25,21 @@ export type X01Session = SessionBase & {
   match: MatchResult | null;
 };
 
-/** Joueurs dans l'ordre de jeu, le propriétaire du téléphone en premier. */
+export type CricketSession = SessionBase & {
+  kind: 'cricket';
+  /** Touches utiles par volée de trois fléchettes. */
+  average: number;
+  match: MatchResult;
+};
+
+/**
+ * Joueurs dans l'ordre de jeu, le propriétaire du téléphone en premier.
+ * `average` est la moyenne par volée : en points au 501, en touches au Cricket.
+ */
 export type MatchResult = { players: { name: string; legs: number; average: number }[] };
 
-export type Session = DrillSession | X01Session;
-export type NewSession = Omit<DrillSession, 'id'> | Omit<X01Session, 'id'>;
+export type Session = DrillSession | X01Session | CricketSession;
+export type NewSession = Omit<DrillSession, 'id'> | Omit<X01Session, 'id'> | Omit<CricketSession, 'id'>;
 
 /** « Léa et Sam », « gagné 2 à 1 ». Le score n'est utile qu'à deux joueurs et en plusieurs manches. */
 export function describeMatch({ players }: MatchResult): { opponents: string; result: string } {
@@ -89,7 +99,7 @@ export function metricSeries(sessions: readonly Session[], metric: Metric): Metr
   for (const s of sessions) {
     if (s.kind === 'x01') {
       if (metric === 'average') points.push({ at: s.finishedAt, value: s.average });
-    } else if (s.darts > 0 && getDrill(s.drillId)?.skill === metric) {
+    } else if (s.kind === 'drill' && s.darts > 0 && getDrill(s.drillId)?.skill === metric) {
       points.push({ at: s.finishedAt, value: s.hits / s.darts });
     }
   }

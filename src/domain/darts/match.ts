@@ -4,7 +4,6 @@ import { newX01, throwDart, x01Stats, type X01State } from './x01';
 export const MAX_PLAYERS = 4;
 
 export type MatchSetup = {
-  start: number;
   /** Nombre de joueurs, de 2 à MAX_PLAYERS. */
   players: number;
   /** Joueur qui commence la première manche. Les suivantes tournent dans l'ordre. */
@@ -13,11 +12,27 @@ export type MatchSetup = {
   legsToWin: number;
 };
 
-export type MatchState = {
+/** Ce que le déroulé des tours a besoin de savoir d'un joueur, quel que soit le jeu. */
+export type PlayerBase = {
+  /** Fléchettes de la volée en cours, vide dès qu'elle se termine. */
+  current: Dart[];
+  /** Volées terminées de la manche. */
+  visits: readonly unknown[];
+};
+
+export type Rules<P extends PlayerBase> = {
+  newPlayer: () => P;
+  /** Joue une fléchette du joueur `turn` et renvoie son nouvel état. */
+  throwDart: (players: readonly P[], turn: number, dart: Dart) => P;
+  /** Vrai si le joueur `turn` vient de gagner la manche. */
+  hasWon: (players: readonly P[], turn: number) => boolean;
+};
+
+export type MatchState<P extends PlayerBase> = {
   /** Manches terminées : l'état de chaque joueur et le gagnant. */
-  legs: { players: X01State[]; winner: number }[];
+  legs: { players: P[]; winner: number }[];
   /** Manche en cours, ou la dernière jouée quand la partie est finie. */
-  players: X01State[];
+  players: P[];
   /** Joueur qui lance. */
   turn: number;
   wins: number[];
@@ -25,9 +40,13 @@ export type MatchState = {
 };
 
 /** Rejoue une partie à plusieurs. Comme en solo, annuler revient à retirer la dernière fléchette. */
-export function replayMatch(setup: MatchSetup, darts: readonly Dart[]): MatchState {
-  const newLeg = () => Array.from({ length: setup.players }, () => newX01(setup.start));
-  const state: MatchState = {
+export function replayMatch<P extends PlayerBase>(
+  rules: Rules<P>,
+  setup: MatchSetup,
+  darts: readonly Dart[],
+): MatchState<P> {
+  const newLeg = () => Array.from({ length: setup.players }, rules.newPlayer);
+  const state: MatchState<P> = {
     legs: [],
     players: newLeg(),
     turn: setup.starter,
@@ -37,10 +56,10 @@ export function replayMatch(setup: MatchSetup, darts: readonly Dart[]): MatchSta
 
   for (const dart of darts) {
     if (state.winner !== null) break;
-    const player = throwDart(state.players[state.turn], dart);
+    const player = rules.throwDart(state.players, state.turn, dart);
     state.players = state.players.map((p, i) => (i === state.turn ? player : p));
 
-    if (player.finished) {
+    if (rules.hasWon(state.players, state.turn)) {
       state.legs.push({ players: state.players, winner: state.turn });
       state.wins[state.turn] += 1;
       if (state.wins[state.turn] === setup.legsToWin) {
@@ -56,13 +75,25 @@ export function replayMatch(setup: MatchSetup, darts: readonly Dart[]): MatchSta
   return state;
 }
 
-export type PlayerStats = { darts: number; average: number; best: number; checkoutAttempts: number };
-
-/** Statistiques d'un joueur sur toute la partie, manche en cours comprise. */
-export function playerStats(state: MatchState, player: number): PlayerStats {
+/** États d'un joueur dans toutes les manches jouées, manche en cours comprise. */
+export function playerLegs<P extends PlayerBase>(state: MatchState<P>, player: number): P[] {
   const legs = state.legs.map((leg) => leg.players[player]);
-  if (state.winner === null) legs.push(state.players[player]);
+  // Une partie finie garde sa dernière manche dans `players` : ne pas la compter deux fois.
+  return state.winner === null ? [...legs, state.players[player]] : legs;
+}
 
+export function x01Rules(start: number): Rules<X01State> {
+  return {
+    newPlayer: () => newX01(start),
+    throwDart: (players, turn, dart) => throwDart(players[turn], dart),
+    hasWon: (players, turn) => players[turn].finished,
+  };
+}
+
+export type X01PlayerStats = { darts: number; average: number; best: number; checkoutAttempts: number };
+
+/** Statistiques d'un joueur sur toute la partie. */
+export function x01PlayerStats(legs: readonly X01State[]): X01PlayerStats {
   const stats = legs.map(x01Stats);
   const darts = stats.reduce((n, s) => n + s.darts, 0);
   return {

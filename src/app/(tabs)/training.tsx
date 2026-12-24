@@ -20,7 +20,17 @@ export default function TrainingScreen() {
       </Card>
       <Card>
         <Text variant="heading">Partie à plusieurs</Text>
-        <Row title="De 2 à 4 joueurs" subtitle="Chacun son tour, sur ce téléphone" href="/match" />
+        <Row
+          title="301, 501 ou 701"
+          subtitle="Arriver à zéro en premier"
+          href={{ pathname: '/match', params: { game: 'x01' } }}
+        />
+        <Row
+          title="Cricket"
+          subtitle="Fermer du 20 au 15, puis le bull"
+          href={{ pathname: '/match', params: { game: 'cricket' } }}
+        />
+        <Text variant="caption">De 2 à 4 joueurs, chacun son tour sur ce téléphone.</Text>
       </Card>
       {SKILLS.map((skill) => (
         <Card key={skill}>

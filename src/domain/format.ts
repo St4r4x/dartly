@@ -20,3 +20,8 @@ export function shortDate(iso: string): string {
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count} ${count >= 2 ? pluralForm : singular}`;
 }
+
+/** Moyenne du Cricket : « 1,5 touche », « 2,3 touches ». */
+export function marksAverage(value: number): string {
+  return `${decimal(value)} ${value >= 2 ? 'touches' : 'touche'}`;
+}

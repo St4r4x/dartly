@@ -38,6 +38,28 @@ const MIGRATIONS = [
   `,
   // Partie à plusieurs : joueurs, manches et moyennes en JSON.
   'ALTER TABLE sessions ADD COLUMN match_result TEXT',
+  // Cricket. SQLite ne sait pas modifier une contrainte CHECK : la table est reconstruite à l'identique.
+  `
+  CREATE TABLE sessions_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK (kind IN ('drill', 'x01', 'cricket')),
+    finished_at TEXT NOT NULL,
+    duration_s INTEGER NOT NULL,
+    darts INTEGER NOT NULL,
+    plan_item_id TEXT,
+    drill_id TEXT,
+    hits INTEGER,
+    points INTEGER,
+    start INTEGER,
+    average REAL,
+    checkout_attempts INTEGER,
+    match_result TEXT
+  );
+  INSERT INTO sessions_new SELECT * FROM sessions;
+  DROP TABLE sessions;
+  ALTER TABLE sessions_new RENAME TO sessions;
+  CREATE INDEX sessions_by_date ON sessions (finished_at DESC);
+  `,
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

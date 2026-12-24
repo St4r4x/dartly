@@ -43,8 +43,8 @@ export const DRILLS: readonly Drill[] = [
   {
     id: 'doubles-tour',
     name: 'Tour des doubles',
-    tagline: 'Chaque double, puis la bulle',
-    howTo: 'Trois fléchettes sur chaque double, de 1 à 20, puis trois sur la bulle rouge.',
+    tagline: 'Chaque double, puis le bull',
+    howTo: 'Trois fléchettes sur chaque double, de 1 à 20, puis trois sur le bull rouge.',
     skill: 'doubles',
     targets: [...all(ONE_TO_TWENTY, 2), BULL],
     minutes: 15,

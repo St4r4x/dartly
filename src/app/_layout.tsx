@@ -26,7 +26,7 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerBackTitle: 'Retour', headerShadowVisible: false }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="x01" options={{ title: 'Partie' }} />
-          <Stack.Screen name="match" options={{ title: 'Partie à plusieurs' }} />
+          <Stack.Screen name="match" options={{ title: 'Partie' }} />
           <Stack.Screen name="drill/[id]" options={{ title: 'Exercice' }} />
           <Stack.Screen name="analysis/[id]" options={{ title: 'Analyse du lancer' }} />
           <Stack.Screen name="settings" options={{ title: 'Mon profil', presentation: 'modal' }} />

@@ -1,9 +1,21 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-/** Réglages de la dernière partie à plusieurs, proposés à la suivante. */
-export type SavedMatchSetup = { start: number; legsToWin: number; opponents: string[] };
+import type { CricketOptions } from '@/domain/darts/cricket';
 
-const DEFAULT_SETUP: SavedMatchSetup = { start: 501, legsToWin: 1, opponents: [''] };
+/** Réglages de la dernière partie à plusieurs, proposés à la suivante. */
+export type SavedMatchSetup = {
+  opponents: string[];
+  legsToWin: number;
+  start: number;
+  cricket: CricketOptions;
+};
+
+const DEFAULT_SETUP: SavedMatchSetup = {
+  opponents: [''],
+  legsToWin: 1,
+  start: 501,
+  cricket: { points: true, order: 'bull-last' },
+};
 
 export async function getMatchSetup(db: SQLiteDatabase): Promise<SavedMatchSetup> {
   const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = 'match'");

@@ -1,4 +1,4 @@
-/** Un segment de la cible. 25 = bulle, 0 = hors cible. */
+/** Un segment de la cible. 25 = bull, 0 = hors cible. */
 export type Segment = number;
 export type Multiplier = 1 | 2 | 3;
 
