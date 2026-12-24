@@ -1,13 +1,21 @@
 import { NavigationBar } from 'expo-navigation-bar';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
 
+import { LaunchScreen } from '@/components/launch-screen';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { DATABASE_NAME, migrate } from '@/storage/database';
 
+// L'écran natif reste en place jusqu'à ce que LaunchScreen soit prêt à prendre la suite.
+SplashScreen.preventAutoHideAsync();
+
 export default function RootLayout() {
+  const [ready, setReady] = useState(false);
+  const [launching, setLaunching] = useState(true);
   const theme = useTheme();
   const base = useColorScheme() === 'dark' ? DarkTheme : DefaultTheme;
 
@@ -28,6 +36,7 @@ export default function RootLayout() {
       <StatusBar style="auto" />
       <NavigationBar style="auto" />
       <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate}>
+        <DatabaseReady onReady={setReady} />
         <Stack screenOptions={{ headerBackTitle: 'Retour', headerShadowVisible: false }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="x01" options={{ title: 'Partie' }} />
@@ -38,6 +47,13 @@ export default function RootLayout() {
           <Stack.Screen name="settings" options={{ title: 'Mon profil', presentation: 'modal' }} />
         </Stack>
       </SQLiteProvider>
+      {launching && <LaunchScreen ready={ready} onDone={() => setLaunching(false)} />}
     </ThemeProvider>
   );
+}
+
+/** SQLiteProvider n'affiche ses enfants qu'une fois la base ouverte et à jour. */
+function DatabaseReady({ onReady }: { onReady: (ready: boolean) => void }) {
+  useEffect(() => onReady(true), [onReady]);
+  return null;
 }
