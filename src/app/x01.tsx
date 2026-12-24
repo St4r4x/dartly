@@ -2,14 +2,22 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { CheckoutPath } from '@/components/checkout-path';
 import { DartPad } from '@/components/dart-pad';
+import { Callout, useCallout } from '@/components/effects/callout';
+import { FallingSegments } from '@/components/effects/falling-segments';
+import { haptics } from '@/components/effects/haptics';
+import { RollingNumber } from '@/components/effects/rolling-number';
+import { x01Callout } from '@/components/effects/visit-effects';
 import { KeepAwake } from '@/components/keep-awake';
-import { Button, Card, Screen, StatRow, Text } from '@/components/ui';
+import { ResultHero } from '@/components/result-hero';
+import { Button, Card, Screen, Stat, StatRow, Text } from '@/components/ui';
 import { VisitSlots } from '@/components/visit-slots';
+import { Spacing } from '@/constants/theme';
 import { averageAim } from '@/domain/coaching/aims';
 import { suggestCheckout } from '@/domain/darts/checkout';
 import { type Dart, dartLabel } from '@/domain/darts/scoring';
-import { replayX01, x01Stats } from '@/domain/darts/x01';
+import { replayX01, throwDart, x01Stats } from '@/domain/darts/x01';
 import { decimal, percent } from '@/domain/format';
 import { useQuery } from '@/hooks/use-query';
 import { useSaveSession } from '@/hooks/use-save-session';
@@ -21,6 +29,7 @@ export default function X01Screen() {
 
   const [darts, setDarts] = useState<Dart[]>([]);
   const { save, saving } = useSaveSession(params.planItemId);
+  const { callout, show } = useCallout();
 
   const { data: sessions } = useQuery(listSessions);
   const aim = sessions ? averageAim(sessions) : null;
@@ -31,14 +40,30 @@ export default function X01Screen() {
   const checkout = game.finished ? null : suggestCheckout(game.remaining, 3 - game.current.length);
   const undo = () => setDarts((d) => d.slice(0, -1));
 
+  const play = (dart: Dart) => {
+    const next = throwDart(game, dart);
+    const visit = next.visits.length > game.visits.length && !next.finished ? next.visits.at(-1)! : null;
+    const content = visit && x01Callout(visit);
+    if (content) show(content);
+    if (visit?.bust) haptics.fail();
+    else if (content) haptics.success();
+    else haptics.hit();
+    setDarts((d) => [...d, dart]);
+  };
+
   if (game.finished) {
     return (
-      <Screen>
+      <Screen
+        tone="green"
+        overlay={<FallingSegments />}
+        hero={
+          <ResultHero
+            value={String(stats.darts)}
+            title={`fléchettes pour finir ${start}`}
+            subtitle={`Sortie sur ${dartLabel(darts[darts.length - 1])}`}
+          />
+        }>
         <Card>
-          <Text variant="title">{start} terminé !</Text>
-          <Text>
-            En {stats.darts} fléchettes, avec une sortie sur {dartLabel(darts[darts.length - 1])}.
-          </Text>
           <StatRow
             stats={[
               { label: 'Moyenne', value: decimal(stats.average) },
@@ -72,44 +97,47 @@ export default function X01Screen() {
   }
 
   return (
-    <Screen>
+    <Screen
+      tone="black"
+      overlay={<Callout callout={callout} />}
+      hero={
+        <>
+          <View style={styles.board}>
+            <View accessible accessibilityLabel={`Reste ${game.remaining}`} style={styles.score}>
+              <RollingNumber value={game.remaining} size={148} color="#FFFFFF" />
+            </View>
+            <View style={styles.stats}>
+              <Stat label="Moyenne" value={decimal(stats.average)} />
+              <Stat label="Meilleure volée" value={lastVisit ? String(stats.best) : '–'} />
+            </View>
+          </View>
+          <View style={styles.advice}>
+            {checkout ? (
+              <CheckoutPath darts={checkout} />
+            ) : (
+              <Text color="textSecondary">{hint(lastVisit, stats.darts, aim)}</Text>
+            )}
+          </View>
+          <VisitSlots darts={game.current} previous={lastVisit?.darts} total />
+        </>
+      }>
       <KeepAwake />
-      <View style={styles.score}>
-        <Text variant="display" accessibilityLabel={`Reste ${game.remaining}`}>
-          {game.remaining}
-        </Text>
-        <Text color={checkout ? 'accent' : 'textSecondary'} variant={checkout ? 'strong' : 'body'}>
-          {checkout ? checkout.map(dartLabel).join('  ') : hint(lastVisit, stats.average, stats.darts, aim)}
-        </Text>
-      </View>
-      <VisitSlots darts={game.current} />
-      <DartPad
-        onDart={(dart) => setDarts((d) => [...d, dart])}
-        onUndo={undo}
-        canUndo={darts.length > 0}
-      />
-      <StatRow
-        stats={[
-          { label: 'Moyenne', value: decimal(stats.average) },
-          { label: 'Volée précédente', value: lastVisit ? (lastVisit.bust ? 'Bust' : String(lastVisit.scored)) : '–' },
-          { label: 'Meilleure', value: String(stats.best) },
-        ]}
-      />
+      <DartPad onDart={play} onUndo={undo} canUndo={darts.length > 0} />
     </Screen>
   );
 }
 
-function hint(
-  lastVisit: { bust: boolean } | undefined,
-  average: number,
-  darts: number,
-  aim: number | null,
-): string {
+function hint(lastVisit: { bust: boolean; scored: number } | undefined, darts: number, aim: number | null): string {
   if (lastVisit?.bust) return 'Volée annulée : trop de points';
-  if (darts > 0) return `Moyenne ${decimal(average)}`;
+  if (lastVisit) return `Volée précédente : ${lastVisit.scored}`;
+  if (darts > 0) return 'Première volée';
   return aim === null ? 'À toi de jouer' : `À toi de jouer, vise ${aim} de moyenne`;
 }
 
 const styles = StyleSheet.create({
-  score: { alignItems: 'center' },
+  board: { flexDirection: 'row', alignItems: 'center', gap: Spacing.lg, marginBottom: -Spacing.md },
+  score: { flex: 1 },
+  stats: { width: 112, gap: Spacing.sm },
+  // Hauteur fixe : le clavier ne bouge pas quand une sortie devient possible.
+  advice: { height: 40, justifyContent: 'center' },
 });

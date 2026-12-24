@@ -1,17 +1,23 @@
 import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { CheckoutPath } from '@/components/checkout-path';
 import { DartPad } from '@/components/dart-pad';
+import { Callout, useCallout } from '@/components/effects/callout';
+import { haptics } from '@/components/effects/haptics';
+import { RollingNumber } from '@/components/effects/rolling-number';
+import { matchCallout, x01Callout } from '@/components/effects/visit-effects';
 import { KeepAwake } from '@/components/keep-awake';
 import { Screen, Text } from '@/components/ui';
 import { VisitSlots } from '@/components/visit-slots';
-import { Radius, Spacing } from '@/constants/theme';
+import { Board, Radius, Spacing, Tones } from '@/constants/theme';
 import { suggestCheckout } from '@/domain/darts/checkout';
 import { playerLegs, replayMatch, x01PlayerStats, x01Rules } from '@/domain/darts/match';
-import { dartLabel } from '@/domain/darts/scoring';
+import type { Dart } from '@/domain/darts/scoring';
 import { decimal, plural } from '@/domain/format';
 import { useMatchDarts } from '@/hooks/use-match-darts';
 import { useSaveSession } from '@/hooks/use-save-session';
-import { useTheme } from '@/hooks/use-theme';
+import { ToneContext } from '@/hooks/use-theme';
 import type { OngoingMatch } from '@/storage/ongoing-match';
 
 import { announce } from './announce';
@@ -21,7 +27,9 @@ export function X01Match({ initial }: { initial: OngoingMatch }) {
   const { names, setup, start } = initial;
   const { darts, play, undo } = useMatchDarts(initial);
   const { save, saving } = useSaveSession(undefined);
-  const match = replayMatch(x01Rules(start), setup, darts);
+  const { callout, show } = useCallout();
+  const replay = (list: readonly Dart[]) => replayMatch(x01Rules(start), setup, list);
+  const match = replay(darts);
   const stats = names.map((_, i) => x01PlayerStats(playerLegs(match, i)));
 
   if (match.winner !== null) {
@@ -49,80 +57,125 @@ export function X01Match({ initial }: { initial: OngoingMatch }) {
     );
   }
 
+  const throwOne = (dart: Dart) => {
+    const content = matchCallout(match, replay([...darts, dart]), names, x01Callout);
+    if (content) show(content);
+    if (content?.title === 'Bust') haptics.fail();
+    else if (content) haptics.success();
+    else haptics.hit();
+    play(dart);
+  };
+
   const player = match.players[match.turn];
+  const previous = match.players[(match.turn + names.length - 1) % names.length].visits.at(-1);
   const checkout = suggestCheckout(player.remaining, 3 - player.current.length);
   return (
-    <Screen>
+    <Screen
+      tone="black"
+      overlay={<Callout callout={callout} />}
+      hero={
+        <>
+          <View style={styles.board}>
+            {names.map((name, i) => (
+              <PlayerScore
+                key={name}
+                name={name}
+                active={match.turn === i}
+                crowded={names.length > 2}
+                remaining={match.players[i].remaining}
+                average={stats[i].average}
+                legs={setup.legsToWin > 1 ? match.wins[i] : null}
+              />
+            ))}
+          </View>
+          <View style={styles.advice}>
+            {checkout ? (
+              <CheckoutPath darts={checkout} />
+            ) : (
+              <Text color="textSecondary">
+                {announce(match, names, (v) => (v.bust ? 'volée annulée' : plural(v.scored, 'point')))}
+              </Text>
+            )}
+          </View>
+          <VisitSlots darts={player.current} previous={previous?.darts} total />
+        </>
+      }>
       <KeepAwake />
-      <View style={styles.board}>
-        {names.map((name, i) => (
-          <PlayerScore
-            key={name}
-            name={name}
-            active={match.turn === i}
-            remaining={match.players[i].remaining}
-            average={stats[i].average}
-            legs={setup.legsToWin > 1 ? match.wins[i] : null}
-          />
-        ))}
-      </View>
-      <View>
-        <Text style={styles.centered}>
-          {announce(match, names, (v) => (v.bust ? 'volée annulée' : plural(v.scored, 'point')))}
-        </Text>
-        <Text variant="strong" color="accent" style={styles.centered}>
-          {checkout ? checkout.map(dartLabel).join('  ') : ' '}
-        </Text>
-      </View>
-      <VisitSlots darts={player.current} />
-      <DartPad onDart={play} onUndo={undo} canUndo={darts.length > 0} />
+      <DartPad onDart={throwOne} onUndo={undo} canUndo={darts.length > 0} />
     </Screen>
   );
 }
 
+const slide = { transitionDuration: 280, transitionTimingFunction: 'ease-out' } as const;
+
+/** Score d'un joueur. Celui qui lance prend plus de place et passe en vert. */
 function PlayerScore({
   name,
   active,
+  crowded,
   remaining,
   average,
   legs,
 }: {
   name: string;
   active: boolean;
+  /** Plus de deux joueurs : chiffres plus petits. */
+  crowded: boolean;
   remaining: number;
   average: number;
   /** null quand la partie se joue en une manche. */
   legs: number | null;
 }) {
-  const theme = useTheme();
+  const theme = active ? Tones.green : Tones.black;
   const won = legs === null ? '' : plural(legs, 'manche');
+  const size = crowded ? 52 : 84;
   return (
-    <View
-      accessible
-      accessibilityLabel={`${name}, reste ${remaining}, moyenne ${decimal(average)}${won && `, ${won}`}`}
-      accessibilityState={{ selected: active }}
-      style={[
-        styles.player,
-        {
-          backgroundColor: active ? theme.accentSoft : theme.surface,
-          borderColor: active ? theme.accent : theme.surface,
-        },
-      ]}>
-      <Text variant="caption" color={active ? 'text' : 'textSecondary'} numberOfLines={1}>
-        {name}
-      </Text>
-      <Text variant="title" style={styles.remaining}>
-        {remaining}
-      </Text>
-      <Text variant="caption">Moy. {decimal(average)}</Text>
-      {won !== '' && <Text variant="caption">{won}</Text>}
-    </View>
+    <ToneContext value={theme}>
+      <Animated.View
+        accessible
+        accessibilityLabel={`${name}, reste ${remaining}, moyenne ${decimal(average)}${won && `, ${won}`}`}
+        accessibilityState={{ selected: active }}
+        style={[
+          styles.player,
+          {
+            flexGrow: active ? 1.5 : 1,
+            backgroundColor: active ? theme.background : theme.surface,
+            borderColor: active ? Board.yellow : theme.surface,
+            transitionProperty: ['flexGrow', 'backgroundColor', 'borderColor'],
+            ...slide,
+          },
+        ]}>
+        <Text variant="strong" color={active ? 'text' : 'textSecondary'} numberOfLines={1}>
+          {name}
+        </Text>
+        <Animated.View
+          style={{ opacity: active ? 1 : 0.75, transitionProperty: 'opacity', ...slide }}>
+          <RollingNumber value={remaining} size={size} color={theme.text} />
+        </Animated.View>
+        <Text variant="caption" numberOfLines={1}>
+          Moy. {decimal(average)}
+        </Text>
+        {won !== '' && (
+          <Text variant="caption" numberOfLines={1}>
+            {won}
+          </Text>
+        )}
+      </Animated.View>
+    </ToneContext>
   );
 }
 
 const styles = StyleSheet.create({
   board: { flexDirection: 'row', gap: Spacing.sm },
-  player: { flex: 1, borderWidth: 2, borderRadius: Radius.md, padding: Spacing.sm, alignItems: 'center' },
-  remaining: { fontVariant: ['tabular-nums'] },
-  centered: { textAlign: 'center' },
+  player: {
+    flexBasis: 0,
+    minWidth: 0,
+    borderWidth: 2.5,
+    borderRadius: Radius.md,
+    paddingVertical: Spacing.sm,
+    alignItems: 'center',
+    overflow: 'hidden',
+  },
+  // Hauteur fixe : le clavier ne bouge pas d'un tour à l'autre.
+  advice: { height: 46, justifyContent: 'center' },
 });

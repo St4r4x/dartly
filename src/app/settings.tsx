@@ -18,7 +18,7 @@ const PER_WEEK = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: String(n) 
 
 export default function SettingsScreen() {
   const { data } = useQuery(getProfile);
-  return <Screen>{data && <ProfileForm initial={data.profile} />}</Screen>;
+  return <Screen tone="green">{data && <ProfileForm initial={data.profile} />}</Screen>;
 }
 
 function ProfileForm({ initial }: { initial: Profile }) {

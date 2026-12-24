@@ -3,8 +3,9 @@ import { type SQLiteDatabase, useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, Screen, Segmented, Text } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { GoalRing } from '@/components/board/goal-ring';
+import { Button, Card, Screen, Segmented, Text, Touch } from '@/components/ui';
+import { Fonts } from '@/constants/theme';
 import {
   currentValue,
   formatMetric,
@@ -19,6 +20,7 @@ import { goalSkill } from '@/domain/coaching/plan';
 import { SKILL_LABELS } from '@/domain/darts/drills';
 import type { Metric, Session } from '@/domain/darts/sessions';
 import { useQuery } from '@/hooks/use-query';
+import { useTheme } from '@/hooks/use-theme';
 import { clearGoal, getGoal, saveGoal } from '@/storage/goal';
 import { refreshCurrentPlan } from '@/storage/plans';
 import { getProfile } from '@/storage/profile';
@@ -44,7 +46,7 @@ async function loadGoal(db: SQLiteDatabase) {
 
 export default function GoalScreen() {
   const { data } = useQuery(loadGoal);
-  return <Screen>{data && <GoalForm {...data} />}</Screen>;
+  return data ? <GoalForm {...data} /> : <Screen tone="green" />;
 }
 
 function GoalForm({ goal, sessions, level }: { goal: Goal | null; sessions: Session[]; level: Level }) {
@@ -71,7 +73,29 @@ function GoalForm({ goal, sessions, level }: { goal: Goal | null; sessions: Sess
   };
 
   return (
-    <>
+    <Screen
+      tone="green"
+      hero={
+        target === null ? (
+          <Text>Tu as dépassé toutes les cibles de l’app sur cette mesure. Choisis-en une autre.</Text>
+        ) : (
+          <>
+            <View style={styles.stepper}>
+              <StepButton label="Baisser la cible" sign="−" to={lower} onChange={setTarget} />
+              {/* Du niveau actuel vers la cible : l'anneau montre ce qui est déjà acquis. */}
+              <GoalRing ratio={current === null ? 0 : Math.min(1, current / target)} size={190}>
+                <Text style={styles.target} accessibilityLabel={`Cible ${formatMetric(metric, target)}`}>
+                  {formatMetric(metric, target)}
+                </Text>
+              </GoalRing>
+              <StepButton label="Monter la cible" sign="+" to={higher} onChange={setTarget} />
+            </View>
+            <Text color="textSecondary" style={styles.centered}>
+              {current === null ? 'Ton niveau n’est pas encore mesuré.' : `Tu es à ${formatMetric(metric, current)}.`}
+            </Text>
+          </>
+        )
+      }>
       <Card>
         <Text variant="heading">Que veux-tu améliorer ?</Text>
         <Segmented
@@ -84,36 +108,6 @@ function GoalForm({ goal, sessions, level }: { goal: Goal | null; sessions: Sess
           }}
         />
         <Text variant="caption">{METRIC_HELP[metric]}</Text>
-      </Card>
-
-      <Card>
-        <Text variant="heading">Ta cible</Text>
-        <Text color="textSecondary">
-          {current === null ? 'Ton niveau n’est pas encore mesuré.' : `Tu es à ${formatMetric(metric, current)}.`}
-        </Text>
-        {target === null ? (
-          <Text>Tu as dépassé toutes les cibles de l’app sur cette mesure. Choisis-en une autre.</Text>
-        ) : (
-          <View style={styles.stepper}>
-            <Button
-              kind="secondary"
-              title="−"
-              accessibilityLabel="Baisser la cible"
-              disabled={lower === undefined}
-              onPress={() => setTarget(lower!)}
-            />
-            <Text variant="title" style={styles.target} accessibilityLabel={`Cible ${formatMetric(metric, target)}`}>
-              {formatMetric(metric, target)}
-            </Text>
-            <Button
-              kind="secondary"
-              title="+"
-              accessibilityLabel="Monter la cible"
-              disabled={higher === undefined}
-              onPress={() => setTarget(higher!)}
-            />
-          </View>
-        )}
         {target !== null && (
           <Text variant="caption">
             Deux séances sur trois travailleront les{' '}
@@ -130,11 +124,40 @@ function GoalForm({ goal, sessions, level }: { goal: Goal | null; sessions: Sess
       {goal && (
         <Button kind="plain" title="Supprimer l’objectif" disabled={saving} onPress={() => close(() => clearGoal(db))} />
       )}
-    </>
+    </Screen>
+  );
+}
+
+function StepButton({
+  label,
+  sign,
+  to,
+  onChange,
+}: {
+  label: string;
+  sign: string;
+  /** Cible suivante, absente au bout de l'échelle. */
+  to: number | undefined;
+  onChange: (target: number) => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Touch
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={to === undefined}
+      onPress={() => onChange(to!)}
+      pressedScale={0.88}
+      style={[styles.step, { backgroundColor: theme.surface }, to === undefined && styles.off]}>
+      <Text variant="title">{sign}</Text>
+    </Touch>
   );
 }
 
 const styles = StyleSheet.create({
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  target: { flex: 1, fontSize: 44, lineHeight: 52, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  step: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
+  off: { opacity: 0.4 },
+  target: { fontFamily: Fonts.display, fontSize: 62, lineHeight: 66 },
+  centered: { textAlign: 'center' },
 });

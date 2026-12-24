@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Spacing } from '@/constants/theme';
 import { type Dart, dartLabel, MISS, type Multiplier } from '@/domain/darts/scoring';
 
+import { zoneColors } from './board/geometry';
 import { Key, Segmented } from './ui';
 
 const MULTIPLIERS = [
@@ -14,7 +15,10 @@ const MULTIPLIERS = [
 
 const ROWS = [0, 1, 2, 3].map((row) => Array.from({ length: 5 }, (_, i) => 20 - row * 5 - i));
 
-/** Saisie fléchette par fléchette. Le multiplicateur revient à « Simple » après chaque appui. */
+/**
+ * Saisie fléchette par fléchette. Chaque touche a la couleur de sa zone sur la cible.
+ * Le multiplicateur revient à « Simple » après chaque appui.
+ */
 export function DartPad({
   onDart,
   onUndo,
@@ -40,13 +44,14 @@ export function DartPad({
             <Key
               key={segment}
               label={dartLabel({ segment, multiplier })}
+              colors={zoneColors({ segment, multiplier })}
               onPress={() => press({ segment, multiplier })}
             />
           ))}
         </View>
       ))}
       <View style={styles.row}>
-        <Key label={dartLabel(bull)} disabled={multiplier === 3} onPress={() => press(bull)} />
+        <Key label={dartLabel(bull)} colors={zoneColors(bull)} disabled={multiplier === 3} onPress={() => press(bull)} />
         <Key label="Raté" onPress={() => press(MISS)} />
         <Key label="Annuler" quiet disabled={!canUndo} onPress={onUndo} />
       </View>

@@ -1,11 +1,12 @@
 import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { useTheme } from '@/hooks/use-theme';
 
 /** Avancement de 0 à 1. */
 export function ProgressBar({ ratio, label }: { ratio: number; label: string }) {
   const theme = useTheme();
-  const percent = Math.round(ratio * 100);
+  const percent = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
   return (
     <View
       accessible
@@ -13,7 +14,18 @@ export function ProgressBar({ ratio, label }: { ratio: number; label: string }) 
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: percent }}
       style={[styles.track, { backgroundColor: theme.surfacePressed }]}>
-      <View style={[styles.fill, { width: `${percent}%`, backgroundColor: theme.accent }]} />
+      <Animated.View
+        style={[
+          styles.fill,
+          {
+            width: `${percent}%`,
+            backgroundColor: theme.primary,
+            transitionProperty: 'width',
+            transitionDuration: 350,
+            transitionTimingFunction: 'ease-out',
+          },
+        ]}
+      />
     </View>
   );
 }

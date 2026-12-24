@@ -16,7 +16,17 @@ const BODY: [Joint, Joint][] = [
 ];
 
 /** Silhouette du joueur à un instant du geste, bras lanceur en couleur, avec la course du poignet. */
-export function SkeletonView({ clip, index, hand }: { clip: ClipFrame[]; index: number; hand: Hand }) {
+export function SkeletonView({
+  clip,
+  index,
+  hand,
+  height = 260,
+}: {
+  clip: ClipFrame[];
+  index: number;
+  hand: Hand;
+  height?: number;
+}) {
   const theme = useTheme();
   const { points } = clip[index];
   const box = boundingBox(clip);
@@ -33,7 +43,7 @@ export function SkeletonView({ clip, index, hand }: { clip: ClipFrame[]; index: 
       accessible
       accessibilityRole="image"
       accessibilityLabel={`Posture du joueur, coude à ${Math.round(clip[index].elbowAngle)} degrés`}>
-      <Svg width="100%" height={260} viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}>
+      <Svg width="100%" height={height} viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}>
         {bones.map(([a, b]) => {
           const [from, to] = [points[a], points[b]];
           return (
@@ -47,7 +57,7 @@ export function SkeletonView({ clip, index, hand }: { clip: ClipFrame[]; index: 
                 y2={to.y}
                 stroke={theme.textSecondary}
                 strokeOpacity={0.6}
-                strokeWidth={unit * 1.4}
+                strokeWidth={unit * 2.4}
                 strokeLinecap="round"
               />
             )
@@ -61,15 +71,15 @@ export function SkeletonView({ clip, index, hand }: { clip: ClipFrame[]; index: 
             fill="none"
             stroke={theme.textSecondary}
             strokeOpacity={0.6}
-            strokeWidth={unit * 1.4}
+            strokeWidth={unit * 2.4}
           />
         )}
-        <Path d={polyline(trail)} fill="none" stroke={theme.accent} strokeOpacity={0.4} strokeWidth={unit * 0.8} />
+        <Path d={polyline(trail)} fill="none" stroke={theme.accent} strokeOpacity={0.45} strokeWidth={unit * 1.4} />
         <Path
           d={polyline(armPoints)}
           fill="none"
           stroke={theme.accent}
-          strokeWidth={unit * 2.2}
+          strokeWidth={unit * 3.4}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -78,10 +88,10 @@ export function SkeletonView({ clip, index, hand }: { clip: ClipFrame[]; index: 
             key={arm[i]}
             cx={p.x}
             cy={p.y}
-            r={unit * 2}
+            r={unit * 2.8}
             fill={theme.accent}
-            stroke={theme.surface}
-            strokeWidth={unit * 0.6}
+            stroke={theme.background}
+            strokeWidth={unit * 0.9}
           />
         ))}
       </Svg>

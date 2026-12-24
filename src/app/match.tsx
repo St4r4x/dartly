@@ -27,7 +27,7 @@ export default function MatchScreen() {
           <X01Match initial={match} />
         )
       ) : (
-        <Screen>
+        <Screen tone="red">
           {saved && ongoing !== undefined && (
             <SetupForm game={game} initial={saved} ongoing={ongoing} onStart={setStarted} />
           )}

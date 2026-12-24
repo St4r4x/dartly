@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { type SQLiteDatabase, useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { LineChart } from '@/components/charts/line-chart';
@@ -30,20 +30,19 @@ export default function AnalysisScreen() {
     ),
   );
 
-  if (data === undefined) return <Screen />;
+  if (data === undefined) return <Screen tone="sisal" />;
   if (data === null) {
     return (
-      <Screen>
+      <Screen tone="sisal">
         <Text>Cette analyse n’existe plus.</Text>
       </Screen>
     );
   }
   if (data === 'demo') return <Demo />;
   return (
-    <Screen>
-      <Report analysis={data.analysis} />
+    <Report analysis={data.analysis}>
       <CoachCard stored={data} />
-    </Screen>
+    </Report>
   );
 }
 
@@ -55,13 +54,14 @@ function Demo() {
     return result.analysis;
   });
   return (
-    <Screen>
-      <Card background="accentSoft">
-        <Text variant="strong">Exemple simulé</Text>
-        <Text>Ce joueur n’existe pas. Ses mouvements sont générés pour montrer à quoi ressemble une analyse.</Text>
+    <Report analysis={analysis}>
+      <Card tone="black">
+        <Text variant="heading">Exemple simulé</Text>
+        <Text color="textSecondary">
+          Ce joueur n’existe pas. Ses mouvements sont générés pour montrer à quoi ressemble une analyse.
+        </Text>
       </Card>
-      <Report analysis={analysis} />
-    </Screen>
+    </Report>
   );
 }
 
@@ -71,7 +71,8 @@ const MOMENTS = [
   { value: 'end', label: 'Fin du geste' },
 ] as const;
 
-function Report({ analysis }: { analysis: ThrowAnalysis }) {
+/** Le geste en haut, les constats dessous, puis `children`. */
+function Report({ analysis, children }: { analysis: ThrowAnalysis; children: ReactNode }) {
   const [throwIndex, setThrowIndex] = useState(0);
   const selected = analysis.throws[throwIndex];
   const [frame, setFrame] = useState(selected.keyframes.release);
@@ -82,14 +83,10 @@ function Report({ analysis }: { analysis: ThrowAnalysis }) {
   const others = analysis.throws.map((_, i) => i).filter((i) => i !== throwIndex);
 
   return (
-    <>
-      {analysis.warnings.map((w) => (
-        <Text key={w} color="warn">
-          {WARNING_TEXT[w]}
-        </Text>
-      ))}
-
-      <Card>
+    <Screen
+      tone="sisal"
+      hero={
+        <>
         {analysis.throws.length > 1 && (
           <Segmented
             label="Lancer affiché"
@@ -132,7 +129,13 @@ function Report({ analysis }: { analysis: ThrowAnalysis }) {
           onActiveIndexChange={setFrame}
           accessibilityLabel="Angle du coude au fil du geste"
         />
-      </Card>
+        </>
+      }>
+      {analysis.warnings.map((w) => (
+        <Text key={w} color="warn">
+          {WARNING_TEXT[w]}
+        </Text>
+      ))}
 
       <Card>
         <Text variant="heading">Ce que je vois</Text>
@@ -151,7 +154,8 @@ function Report({ analysis }: { analysis: ThrowAnalysis }) {
           Les déplacements du coude et de l’épaule sont en % de la longueur de l’avant-bras. Le lâcher est estimé au moment où le poignet va le plus vite. Les doigts et la fléchette ne sont pas suivis.
         </Text>
       </Card>
-    </>
+      {children}
+    </Screen>
   );
 }
 

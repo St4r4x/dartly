@@ -1,5 +1,6 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
+import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function AppTabs() {
@@ -9,7 +10,7 @@ export default function AppTabs() {
       backgroundColor={theme.surface}
       indicatorColor={theme.accentSoft}
       tintColor={theme.accent}
-      labelStyle={{ selected: { color: theme.accent } }}>
+      labelStyle={{ default: { fontFamily: Fonts.strong }, selected: { fontFamily: Fonts.strong, color: theme.accent } }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Aujourd’hui</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="calendar" md="today" />

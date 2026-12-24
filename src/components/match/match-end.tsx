@@ -1,3 +1,5 @@
+import { FallingSegments } from '@/components/effects/falling-segments';
+import { ResultHero } from '@/components/result-hero';
 import { Button, Card, Row, Screen, Text } from '@/components/ui';
 
 type Props = {
@@ -11,10 +13,13 @@ type Props = {
 };
 
 export function MatchEnd({ names, winner, results, saving, onSave, onUndo }: Props) {
+  const mine = winner === 0;
   return (
-    <Screen>
+    <Screen
+      tone={mine ? 'green' : 'red'}
+      overlay={<FallingSegments />}
+      hero={<ResultHero title={mine ? 'Tu gagnes la partie !' : `${names[winner]} gagne la partie`} />}>
       <Card>
-        <Text variant="title">{winner === 0 ? 'Tu gagnes la partie !' : `${names[winner]} gagne la partie`}</Text>
         {names.map((name, i) => (
           <Row key={name} title={name} {...results[i]} />
         ))}

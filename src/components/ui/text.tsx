@@ -1,6 +1,6 @@
 import { StyleSheet, Text as NativeText, type TextProps as NativeTextProps } from 'react-native';
 
-import type { ThemeColor } from '@/constants/theme';
+import { Fonts, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type TextProps = NativeTextProps & {
@@ -15,11 +15,11 @@ export function Text({ variant = 'body', color, style, ...rest }: TextProps) {
 }
 
 const styles = StyleSheet.create({
-  display: { fontSize: 72, lineHeight: 80, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  title: { fontSize: 30, lineHeight: 36, fontWeight: '700' },
-  heading: { fontSize: 19, lineHeight: 25, fontWeight: '600' },
-  body: { fontSize: 16, lineHeight: 23 },
-  strong: { fontSize: 16, lineHeight: 23, fontWeight: '600' },
-  stat: { fontSize: 26, lineHeight: 32, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  caption: { fontSize: 14, lineHeight: 19 },
+  display: { fontFamily: Fonts.display, fontSize: 84, lineHeight: 88, fontVariant: ['tabular-nums'] },
+  title: { fontFamily: Fonts.display, fontSize: 42, lineHeight: 46 },
+  heading: { fontFamily: Fonts.display, fontSize: 26, lineHeight: 30 },
+  stat: { fontFamily: Fonts.display, fontSize: 36, lineHeight: 40, fontVariant: ['tabular-nums'] },
+  body: { fontFamily: Fonts.body, fontSize: 16, lineHeight: 23 },
+  strong: { fontFamily: Fonts.strong, fontSize: 16, lineHeight: 23 },
+  caption: { fontFamily: Fonts.body, fontSize: 14, lineHeight: 19 },
 });

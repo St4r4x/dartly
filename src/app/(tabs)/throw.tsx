@@ -3,12 +3,13 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, Row, Screen, Text } from '@/components/ui';
-import { Radius } from '@/constants/theme';
+import { VideoIcon } from '@/components/plan-icon';
+import { ThrowLoop } from '@/components/throw-loop';
+import { Button, Card, ProgressBar, Row, Screen, Text } from '@/components/ui';
+import { Board, Spacing } from '@/constants/theme';
 import { plural, shortDate } from '@/domain/format';
 import { FAILURE_TEXT } from '@/domain/throw/findings';
 import { useQuery } from '@/hooks/use-query';
-import { useTheme } from '@/hooks/use-theme';
 import {
   analyzeThrowVideo,
   isPoseDetectorAvailable,
@@ -63,19 +64,25 @@ export default function ThrowScreen() {
   };
 
   return (
-    <Screen tabTitle="Lancer">
-      <Card>
-        <Text variant="heading">Analyser mon lancer</Text>
-        {TIPS.map((tip, i) => (
-          <View key={tip} style={styles.tip}>
-            <Text variant="strong" color="accent">
-              {i + 1}
-            </Text>
-            <Text style={styles.tipText}>{tip}</Text>
+    <Screen
+      tone="sisal"
+      tabTitle="Lancer"
+      hero={
+        <>
+          <View style={styles.intro}>
+            <View style={styles.pitch}>
+              <Text variant="title">Regarde ton geste comme un coach</Text>
+              <Text color="textSecondary">Coude, épaule, vitesse du bras : filme-toi, l’app mesure.</Text>
+            </View>
+            <View style={styles.figure}>
+              <ThrowLoop height={190} />
+            </View>
           </View>
-        ))}
         {progress !== null ? (
-          <ProgressBar value={progress} />
+          <View style={styles.progress}>
+            <Text variant="strong">Analyse en cours : {Math.round(progress * 100)} %</Text>
+            <ProgressBar ratio={progress} label="Analyse de la vidéo" />
+          </View>
         ) : isPoseDetectorAvailable ? (
           <>
             <Button title="Choisir une vidéo" onPress={() => analyze('library')} />
@@ -87,9 +94,8 @@ export default function ThrowScreen() {
             web.
           </Text>
         )}
-        <Text variant="caption">La vidéo est analysée sur ton téléphone et n’est jamais envoyée.</Text>
-      </Card>
-
+        </>
+      }>
       {problem && (
         <Card accessibilityRole="alert">
           <Text variant="heading" color="danger">
@@ -100,11 +106,27 @@ export default function ThrowScreen() {
       )}
 
       <Card>
+        <Text variant="heading">Bien filmer</Text>
+        {TIPS.map((tip, i) => (
+          <View key={tip} style={styles.tip}>
+            <View style={styles.number}>
+              <Text variant="heading" style={styles.digit}>
+                {i + 1}
+              </Text>
+            </View>
+            <Text style={styles.tipText}>{tip}</Text>
+          </View>
+        ))}
+        <Text variant="caption">La vidéo est analysée sur ton téléphone et n’est jamais envoyée.</Text>
+      </Card>
+
+      <Card>
         <Text variant="heading">Mes analyses</Text>
         {analyses?.length === 0 && <Text color="textSecondary">Ta première analyse apparaîtra ici.</Text>}
         {analyses?.map((a) => (
           <Row
             key={a.id}
+            icon={<VideoIcon />}
             title={shortDate(a.createdAt)}
             subtitle={plural(a.throwCount, 'lancer')}
             value={a.score === null ? undefined : `Régularité ${a.score}`}
@@ -119,21 +141,20 @@ export default function ThrowScreen() {
   );
 }
 
-function ProgressBar({ value }: { value: number }) {
-  const theme = useTheme();
-  return (
-    <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }}>
-      <Text>Analyse en cours : {Math.round(value * 100)} %</Text>
-      <View style={[styles.track, { backgroundColor: theme.surfacePressed }]}>
-        <View style={[styles.fill, { backgroundColor: theme.accent, width: `${value * 100}%` }]} />
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  tip: { flexDirection: 'row', gap: 12 },
+  intro: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  pitch: { flex: 1, gap: Spacing.sm },
+  figure: { width: 132 },
+  progress: { gap: Spacing.sm },
+  tip: { flexDirection: 'row', gap: Spacing.md },
   tipText: { flex: 1 },
-  track: { height: 8, borderRadius: Radius.sm, marginTop: 8, overflow: 'hidden' },
-  fill: { height: '100%' },
+  number: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Board.black,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  digit: { color: '#FFFFFF', fontSize: 22, lineHeight: 26 },
 });

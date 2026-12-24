@@ -1,7 +1,10 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { type ChartPoint, LineChart } from '@/components/charts/line-chart';
+import { drillZone, MiniBoard } from '@/components/board/mini-board';
+import { CricketIcon, ScoreIcon } from '@/components/plan-icon';
 import { Card, Row, Screen, Segmented, Text } from '@/components/ui';
 import { formatMetric, type Goal } from '@/domain/coaching/goal';
 import { getDrill } from '@/domain/darts/drills';
@@ -30,15 +33,24 @@ export default function ProgressScreen() {
   const [metric, setMetric] = useState<Metric>('average');
 
   return (
-    <Screen tabTitle="Progrès">
-      <Segmented label="Mesure" options={METRICS} value={metric} onChange={setMetric} />
-      {data && (
-        <MetricChart
-          key={`${metric}-${data.sessions.length}`}
-          sessions={data.sessions}
-          metric={metric}
-          goal={data.goal?.metric === metric ? data.goal : null}
-        />
+    <Screen
+      tone="black"
+      tabTitle="Progrès"
+      hero={
+        <>
+          <Segmented label="Mesure" options={METRICS} value={metric} onChange={setMetric} />
+          {data && (
+            <MetricChart
+              key={`${metric}-${data.sessions.length}`}
+              sessions={data.sessions}
+              metric={metric}
+              goal={data.goal?.metric === metric ? data.goal : null}
+            />
+          )}
+        </>
+      }>
+      {sessions?.length === 0 && (
+        <Text color="textSecondary">Tes parties et tes exercices s’ajouteront ici au fil des séances.</Text>
       )}
       {sessions && sessions.length > 0 && (
         <Card>
@@ -59,14 +71,14 @@ function MetricChart({ sessions, metric, goal }: { sessions: Session[]; metric: 
 
   if (series.length === 0) {
     return (
-      <Card>
+      <View style={styles.empty}>
         <Text variant="heading">{title}</Text>
         <Text color="textSecondary">
           {metric === 'average'
             ? 'Termine une partie de 501 pour voir ta première mesure.'
             : 'Termine un exercice de cette catégorie pour voir ta première mesure.'}
         </Text>
-      </Card>
+      </View>
     );
   }
 
@@ -79,12 +91,16 @@ function MetricChart({ sessions, metric, goal }: { sessions: Session[]; metric: 
   const xTicks = [...new Set([0, last])].map((i) => ({ x: i, label: shortDate(series[i].at) }));
 
   return (
-    <Card>
-      <Text variant="heading">{title}</Text>
-      <Text>
-        <Text variant="stat">{format(series[active].value)}</Text>
-        <Text color="textSecondary"> le {shortDate(series[active].at)}</Text>
+    <View>
+      <Text variant="strong" color="textSecondary">
+        {title}
       </Text>
+      <View style={styles.reading}>
+        <Text variant="display">{format(series[active].value)}</Text>
+        <Text color="textSecondary" style={styles.date}>
+          le {shortDate(series[active].at)}
+        </Text>
+      </View>
       <LineChart
         points={points}
         yDomain={[0, max]}
@@ -96,7 +112,7 @@ function MetricChart({ sessions, metric, goal }: { sessions: Session[]; metric: 
         onActiveIndexChange={setActive}
         accessibilityLabel={`${title}, ${plural(series.length, 'session')}`}
       />
-    </Card>
+    </View>
   );
 }
 
@@ -108,11 +124,12 @@ function scale(highest: number, isAverage: boolean): { max: number; ticks: numbe
   return { max: count * step, ticks: Array.from({ length: count + 1 }, (_, i) => i * step) };
 }
 
-function describeSession(s: Session): { title: string; subtitle: string; value: string } {
+function describeSession(s: Session): { icon: ReactNode; title: string; subtitle: string; value: string } {
   const date = shortDate(s.finishedAt);
   if (s.kind === 'x01') {
     const match = s.match && describeMatch(s.match);
     return {
+      icon: <ScoreIcon score={s.start} />,
       title: match ? `${s.start} contre ${match.opponents}` : String(s.start),
       subtitle: `${date}, ${match ? match.result : `${s.darts} fléchettes`}`,
       value: decimal(s.average),
@@ -121,14 +138,23 @@ function describeSession(s: Session): { title: string; subtitle: string; value: 
   if (s.kind === 'cricket') {
     const { opponents, result } = describeMatch(s.match);
     return {
+      icon: <CricketIcon />,
       title: `Cricket contre ${opponents}`,
       subtitle: `${date}, ${result}`,
       value: marksAverage(s.average),
     };
   }
+  const drill = getDrill(s.drillId);
   return {
-    title: getDrill(s.drillId)?.name ?? 'Exercice',
+    icon: <MiniBoard zone={drill ? drillZone(drill) : 'singles'} />,
+    title: drill?.name ?? 'Exercice',
     subtitle: `${date}, ${s.hits} sur ${s.darts}`,
     value: s.points === null ? percent(s.hits / s.darts) : `${s.points} pts`,
   };
 }
+
+const styles = StyleSheet.create({
+  empty: { minHeight: 150, justifyContent: 'center', gap: 4 },
+  reading: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
+  date: { flex: 1 },
+});

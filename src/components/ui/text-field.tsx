@@ -1,6 +1,6 @@
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
-import { Radius, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type Props = Omit<TextInputProps, 'style'> & { label: string };
@@ -19,5 +19,5 @@ export function TextField({ label, ...rest }: Props) {
 }
 
 const styles = StyleSheet.create({
-  field: { minHeight: 48, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.md, fontSize: 16 },
+  field: { minHeight: 48, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.md, fontSize: 16, fontFamily: Fonts.strong },
 });

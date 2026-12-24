@@ -1,7 +1,7 @@
 import { TabList, Tabs, TabSlot, TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui';
 import { Pressable, StyleSheet } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { Text } from './ui';
@@ -45,5 +45,5 @@ const styles = StyleSheet.create({
   slot: { flex: 1 },
   list: { borderTopWidth: 1, justifyContent: 'space-around' },
   button: { flex: 1, alignItems: 'center', paddingVertical: Spacing.lg },
-  focused: { fontWeight: '700' },
+  focused: { fontFamily: Fonts.strong },
 });

@@ -1,14 +1,19 @@
 import { type Href, Link } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
-import { Radius, Spacing } from '@/constants/theme';
+import { Board, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { Text } from './text';
+import { Touch } from './touch';
 
 type Props = {
   title: string;
   subtitle?: string;
+  /** Dessin de 48 points à gauche. */
+  icon?: ReactNode;
   /** Valeur courte alignée à droite. */
   value?: string;
   done?: boolean;
@@ -16,21 +21,19 @@ type Props = {
 };
 
 /** Ligne de liste, cliquable si `href` est fourni. */
-export function Row({ title, subtitle, value, done, href }: Props) {
+export function Row({ title, subtitle, icon, value, done, href }: Props) {
   const theme = useTheme();
   const content = (
     <>
-      {done !== undefined && (
-        <View
-          accessibilityLabel={done ? 'Fait' : 'À faire'}
-          style={[
-            styles.check,
-            { borderColor: done ? theme.accent : theme.border, backgroundColor: done ? theme.accent : 'transparent' },
-          ]}>
+      {(icon || done !== undefined) && (
+        <View accessibilityLabel={done === undefined ? undefined : done ? 'Fait' : 'À faire'}>
+          {icon ?? <View style={[styles.empty, { borderColor: theme.border }]} />}
           {done && (
-            <Text color="onAccent" style={styles.checkMark}>
-              ✓
-            </Text>
+            <View style={[styles.badge, icon ? styles.corner : styles.center, { borderColor: theme.surface }]}>
+              <Svg width={14} height={14} viewBox="0 0 14 14">
+                <Path d="M2.5 7.5 L5.5 10.5 L11.5 3.5" fill="none" stroke={Board.black} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            </View>
           )}
         </View>
       )}
@@ -39,37 +42,42 @@ export function Row({ title, subtitle, value, done, href }: Props) {
         {subtitle && <Text variant="caption">{subtitle}</Text>}
       </View>
       {value && (
-        <Text color="textSecondary" style={styles.value}>
+        <Text variant="heading" color="textSecondary" style={styles.value}>
           {value}
         </Text>
       )}
-      {href && <Text color="textSecondary">›</Text>}
+      {href && (
+        <Svg width={10} height={16} viewBox="0 0 10 16">
+          <Path d="M2 2 L8 8 L2 14" fill="none" stroke={theme.textSecondary} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      )}
     </>
   );
   if (!href) return <View style={styles.row}>{content}</View>;
   return (
     <Link href={href} asChild>
-      <Pressable
-        style={StyleSheet.flatten([styles.row, styles.pressable])}
-        android_ripple={{ color: theme.surfacePressed }}>
+      <Touch pressedScale={0.98} style={styles.row}>
         {content}
-      </Pressable>
+      </Touch>
     </Link>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 44 },
-  pressable: { borderRadius: Radius.sm },
-  texts: { flex: 1, gap: 2 },
-  value: { fontVariant: ['tabular-nums'] },
-  check: {
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, minHeight: 52, borderRadius: Radius.sm },
+  texts: { flex: 1, gap: 1 },
+  value: { fontVariant: ['tabular-nums'], fontSize: 22 },
+  empty: { width: 28, height: 28, borderRadius: 14, borderWidth: 2 },
+  badge: {
+    position: 'absolute',
     width: 24,
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
+    backgroundColor: Board.yellow,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkMark: { fontSize: 13, lineHeight: 16, fontWeight: '700' },
+  corner: { right: -5, bottom: -3 },
+  center: { left: 2, top: 2 },
 });

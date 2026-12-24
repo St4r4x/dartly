@@ -1,6 +1,8 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
-import { Radius, Spacing } from '@/constants/theme';
+import { haptics } from '@/components/effects/haptics';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { Text } from './text';
@@ -12,46 +14,58 @@ type Props<T> = {
   onChange: (value: T) => void;
 };
 
-/** Choix unique entre quelques options courtes. */
+/** Choix unique entre quelques options courtes. Le curseur glisse d'une option à l'autre. */
 export function Segmented<T extends string | number>({ label, options, value, onChange }: Props<T>) {
   const theme = useTheme();
+  const index = options.findIndex((o) => o.value === value);
   return (
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
       style={[styles.group, { backgroundColor: theme.surfacePressed }]}>
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
+      <View style={styles.track}>
+        <Animated.View
+          style={[
+            styles.thumb,
+            {
+              width: `${100 / options.length}%`,
+              left: `${(Math.max(0, index) * 100) / options.length}%`,
+              opacity: index < 0 ? 0 : 1,
+              backgroundColor: theme.text,
+              transitionProperty: ['left', 'opacity'],
+              transitionDuration: 220,
+              transitionTimingFunction: 'ease-out',
+            },
+          ]}
+        />
+        {options.map((option, i) => (
           <Pressable
             key={option.value}
             accessibilityRole="radio"
-            accessibilityState={{ checked: selected }}
-            onPress={() => onChange(option.value)}
-            style={[styles.option, selected && { backgroundColor: theme.accent }]}>
+            accessibilityState={{ checked: i === index }}
+            onPress={() => {
+              haptics.press();
+              onChange(option.value);
+            }}
+            style={styles.option}>
             <Text
               variant="caption"
               numberOfLines={1}
-              color={selected ? 'onAccent' : 'text'}
-              style={selected && styles.selected}>
+              color={i === index ? 'surface' : 'text'}
+              style={styles.label}>
               {option.label}
             </Text>
           </Pressable>
-        );
-      })}
+        ))}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  group: { flexDirection: 'row', borderRadius: Radius.md, padding: Spacing.xs, gap: Spacing.xs },
-  option: {
-    flex: 1,
-    minHeight: 40,
-    paddingHorizontal: Spacing.xs,
-    borderRadius: Radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  selected: { fontWeight: '600' },
+  group: { borderRadius: Radius.md, padding: Spacing.xs },
+  track: { flexDirection: 'row' },
+  thumb: { position: 'absolute', top: 0, bottom: 0, borderRadius: Radius.sm },
+  option: { flex: 1, minHeight: 42, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center' },
+  label: { fontFamily: Fonts.strong },
 });

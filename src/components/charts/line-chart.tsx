@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { type GestureResponderEvent, StyleSheet, View } from 'react-native';
-import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 
-import { SVG_FONT } from '@/constants/theme';
+import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type ChartPoint = { x: number; y: number };
@@ -42,6 +43,7 @@ export function LineChart({
   accessibilityLabel,
 }: Props) {
   const theme = useTheme();
+  const still = useReducedMotion();
   const [width, setWidth] = useState(0);
 
   const xs = [points, ...context].flat().map((p) => p.x);
@@ -93,7 +95,7 @@ export function LineChart({
                 stroke={theme.border}
                 strokeWidth={1}
               />
-              <SvgText x={PAD.left - 8} y={toY(tick) + 4} fill={theme.textSecondary} fontFamily={SVG_FONT} fontSize={12} textAnchor="end">
+              <SvgText x={PAD.left - 8} y={toY(tick) + 4} fill={theme.textSecondary} fontFamily={Fonts.body} fontSize={12} textAnchor="end">
                 {formatY(tick)}
               </SvgText>
             </G>
@@ -104,7 +106,7 @@ export function LineChart({
               x={toX(tick.x)}
               y={HEIGHT - 6}
               fill={theme.textSecondary}
-              fontFamily={SVG_FONT} fontSize={12}
+              fontFamily={Fonts.body} fontSize={12}
               textAnchor={anchor(tick.x, xMin, xMax)}>
               {tick.label}
             </SvgText>
@@ -120,7 +122,7 @@ export function LineChart({
                 strokeWidth={1.5}
                 strokeDasharray="6 4"
               />
-              <SvgText x={toX(marker.x)} y={12} fill={theme.textSecondary} fontFamily={SVG_FONT} fontSize={12} textAnchor="middle">
+              <SvgText x={toX(marker.x)} y={12} fill={theme.textSecondary} fontFamily={Fonts.body} fontSize={12} textAnchor="middle">
                 {marker.label}
               </SvgText>
             </G>
@@ -137,19 +139,47 @@ export function LineChart({
                 strokeDasharray="6 4"
               />
               {/* À gauche : c'est à droite que la courbe approche de l'objectif. */}
-              <SvgText x={PAD.left + 4} y={toY(goal.y) - 6} fill={theme.textSecondary} fontFamily={SVG_FONT} fontSize={12}>
+              <SvgText x={PAD.left + 4} y={toY(goal.y) - 6} fill={theme.textSecondary} fontFamily={Fonts.body} fontSize={12}>
                 {goal.label}
               </SvgText>
             </G>
           )}
+        </Svg>
+      )}
+      {width > 0 && (
+        // La courbe se découvre de gauche à droite.
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.series,
+            { width },
+            !still && {
+              animationName: { from: { width: 0 }, to: { width } },
+              animationDuration: 700,
+              animationTimingFunction: 'ease-out',
+            },
+          ]}>
+        <Svg width={width} height={HEIGHT}>
+          <Defs>
+            <LinearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={theme.accent} stopOpacity={0.35} />
+              <Stop offset="1" stopColor={theme.accent} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
           {context.map((series, i) => (
             <Path key={i} d={path(series)} fill="none" stroke={theme.textSecondary} strokeOpacity={0.45} strokeWidth={1.5} />
           ))}
+          {points.length > 1 && (
+            <Path
+              d={`${path(points)}L${toX(points[points.length - 1].x)} ${plotBottom}L${toX(points[0].x)} ${plotBottom}Z`}
+              fill="url(#area)"
+            />
+          )}
           <Path
             d={path(points)}
             fill="none"
             stroke={theme.accent}
-            strokeWidth={2}
+            strokeWidth={3}
             strokeLinejoin="round"
             strokeLinecap="round"
           />
@@ -164,12 +194,13 @@ export function LineChart({
           <Circle
             cx={toX(active.x)}
             cy={toY(active.y)}
-            r={5}
+            r={7}
             fill={theme.accent}
-            stroke={theme.surface}
-            strokeWidth={2}
+            stroke={theme.background}
+            strokeWidth={3}
           />
         </Svg>
+        </Animated.View>
       )}
     </View>
   );
@@ -180,4 +211,7 @@ function anchor(x: number, min: number, max: number): 'start' | 'middle' | 'end'
   return x === min ? 'start' : x === max ? 'end' : 'middle';
 }
 
-const styles = StyleSheet.create({ chart: { height: HEIGHT, width: '100%' } });
+const styles = StyleSheet.create({
+  chart: { height: HEIGHT, width: '100%' },
+  series: { position: 'absolute', left: 0, top: 0, height: HEIGHT, overflow: 'hidden' },
+});
