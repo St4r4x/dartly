@@ -1,7 +1,8 @@
-import { DRILLS, getDrill, type Skill, SKILL_LABELS } from '../darts/drills';
-import type { SkillStats } from '../darts/sessions';
+import { DRILLS, getDrill, type Skill, SKILL_LABELS, type Step, STEP_LABELS } from '../darts/drills';
+import { percent } from '../format';
 import type { Goal } from './goal';
-import { type Level, TARGET_RATES } from './level';
+import type { Level } from './level';
+import { type SkillForms, STEP_RATES } from './steps';
 
 export type PlanItem = {
   id: string;
@@ -19,17 +20,35 @@ export type Plan = {
   /** Pourquoi cette semaine est construite ainsi. */
   rationale: string;
   sessions: PlanSession[];
+  /** Paliers au moment de construire la semaine. Absents des programmes d'avant les paliers. */
+  steps?: Record<Skill, Step>;
 };
 
 const SKILLS: Skill[] = ['doubles', 'triples', 'singles'];
+/** Un débutant commence par toucher le bon numéro. */
+const BEGINNER_SKILLS: Skill[] = ['singles', 'triples', 'doubles'];
 
 /** Compétences de la plus en retard à la plus avancée. Celles jamais mesurées passent en premier. */
-export function rankWeaknesses(stats: SkillStats, level: Level): Skill[] {
-  const progress = (skill: Skill) => {
-    const stat = stats[skill];
-    return stat ? stat.rate / TARGET_RATES[level][skill] : 0;
-  };
-  return [...SKILLS].sort((a, b) => progress(a) - progress(b));
+export function rankWeaknesses(forms: SkillForms, level: Level): Skill[] {
+  const progress = (skill: Skill) => (forms[skill].rate ?? 0) / forms[skill].target;
+  return [...(level === 'beginner' ? BEGINNER_SKILLS : SKILLS)].sort((a, b) => progress(a) - progress(b));
+}
+
+/** Exercices proposés à un palier : les siens d'abord, puis ceux du palier d'en dessous pour souffler. */
+function drillsAt(skill: Skill, step: Step) {
+  const drills = DRILLS.filter((d) => d.skill === skill);
+  return [...drills.filter((d) => d.step === step), ...drills.filter((d) => d.step === step - 1)];
+}
+
+const stepsOf = (forms: SkillForms): Record<Skill, Step> => ({
+  singles: forms.singles.step,
+  doubles: forms.doubles.step,
+  triples: forms.triples.step,
+});
+
+/** Vrai si le joueur a changé de palier depuis la construction de la semaine. */
+export function isOutdated(plan: Plan, forms: SkillForms): boolean {
+  return SKILLS.some((skill) => plan.steps?.[skill] !== forms[skill].step);
 }
 
 /**
@@ -45,14 +64,14 @@ export function goalSkill({ metric, target }: Pick<Goal, 'metric' | 'target'>): 
 }
 
 export function generatePlan({
-  stats,
+  forms,
   goal = null,
   level,
   sessionsPerWeek,
   weekStart,
   planId,
 }: {
-  stats: SkillStats;
+  forms: SkillForms;
   goal?: Goal | null;
   level: Level;
   sessionsPerWeek: number;
@@ -60,7 +79,7 @@ export function generatePlan({
   /** Préfixe des identifiants. Il doit changer si la semaine est refaite, pour repartir de zéro. */
   planId: string;
 }): Plan {
-  const weaknesses = rankWeaknesses(stats, level);
+  const weaknesses = rankWeaknesses(forms, level);
   const main = goal ? goalSkill(goal) : weaknesses[0];
   const second = weaknesses.find((skill) => skill !== main)!;
   // L'objectif prend deux séances sur trois. Sans objectif, le point faible revient une séance sur deux.
@@ -68,7 +87,10 @@ export function generatePlan({
 
   const usedPerSkill: Record<Skill, number> = { singles: 0, doubles: 0, triples: 0 };
   const nextDrill = (skill: Skill) => {
-    const options = DRILLS.filter((d) => d.skill === skill);
+    const { step } = forms[skill];
+    const options = drillsAt(skill, step);
+    // Les exercices faciles ne mesurent rien : un objectif sur cette compétence a aussi besoin de la vraie zone.
+    if (step === 1 && goal?.metric === skill) options.splice(1, Infinity, drillsAt(skill, 2)[0]);
     return options[usedPerSkill[skill]++ % options.length];
   };
 
@@ -81,7 +103,7 @@ export function generatePlan({
       items.push({ kind: 'drill', drillId, title: drill.name, minutes: drill.minutes });
     };
 
-    if (focus !== 'singles') addDrill('clock');
+    if (focus !== 'singles') addDrill(forms.singles.step === 1 ? 'half-clock' : 'clock');
     addDrill(nextDrill(focus).id);
     if (focus === 'singles') addDrill(nextDrill(second === 'singles' ? main : second).id);
     if (i === 0) items.push({ kind: 'throw', title: 'Filmer 3 lancers', minutes: 5 });
@@ -97,8 +119,9 @@ export function generatePlan({
 
   return {
     weekStart,
-    rationale: goal ? goalRationale(goal) : rationale(stats, level, main),
+    rationale: `${goal ? goalRationale(goal) : rationale(forms, main)} ${stepText(main, forms[main].step)}`,
     sessions,
+    steps: stepsOf(forms),
   };
 }
 
@@ -108,18 +131,26 @@ function goalRationale(goal: Goal): string {
   return `Tes séances travaillent d’abord les ${names}${why}.`;
 }
 
-function rationale(stats: SkillStats, level: Level, weakest: Skill): string {
-  const unknown = SKILLS.filter((s) => !stats[s]);
+function rationale(forms: SkillForms, weakest: Skill): string {
+  const unknown = SKILLS.filter((s) => forms[s].rate === null);
   if (unknown.length > 0) {
     const names = unknown.map((s) => SKILL_LABELS[s].toLowerCase()).join(', ');
     return `Semaine de repérage : il me manque encore des mesures (${names}).`;
   }
-  const actual = Math.round(stats[weakest]!.rate * 100);
-  const target = Math.round(TARGET_RATES[level][weakest] * 100);
+  const { rate, target } = forms[weakest];
   const name = SKILL_LABELS[weakest];
-  return actual >= target
-    ? `Tous tes objectifs sont atteints. ${name} reste la plus petite marge : ${actual} % pour ${target} % visés.`
-    : `Priorité aux ${name.toLowerCase()} : ${actual} % de réussite pour ${target} % visés.`;
+  return rate! >= target
+    ? `Tous tes objectifs sont atteints. ${name} reste la plus petite marge : ${percent(rate!)} pour ${percent(target)} visés.`
+    : `Priorité aux ${name.toLowerCase()} : ${percent(rate!)} de réussite pour ${percent(target)} visés.`;
+}
+
+/** « Doubles, palier moyen : à 12 % de réussite, tu passes au suivant. » */
+function stepText(skill: Skill, step: Step): string {
+  const label = `${SKILL_LABELS[skill]}, palier ${STEP_LABELS[step].toLowerCase()}`;
+  const { pass, hard } = STEP_RATES[skill];
+  if (!DRILLS.some((d) => d.skill === skill && d.step > step)) return `${label}.`;
+  const rate = step === 1 ? `${percent(pass)} de réussite aux exercices faciles` : `${percent(hard)} de réussite`;
+  return `${label} : à ${rate}, tu passes au suivant.`;
 }
 
 /** Remplace les séances pas encore commencées par celles d'un nouveau programme. */

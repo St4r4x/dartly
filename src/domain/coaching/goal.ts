@@ -19,8 +19,8 @@ const MAX_TARGETS: Record<Metric, number> = { average: 100, doubles: 0.6, triple
 const MIN_GAMES = 3;
 const MIN_DARTS = 90;
 
-/** Les cibles avancent de 5 en 5, en points ou en pourcentage. */
-const STEP = 5;
+/** Écart entre deux cibles, en points ou en pourcentage. Passer de 10 à 15 % aux doubles serait déjà un bond. */
+const STEPS: Record<Metric, number> = { average: 5, singles: 5, doubles: 2, triples: 2 };
 const unit = (metric: Metric) => (metric === 'average' ? 1 : 100);
 
 /** Niveau actuel, null si rien n'est mesuré. `sessions` doit être trié du plus récent au plus ancien. */
@@ -32,9 +32,10 @@ export function currentValue(sessions: readonly Session[], metric: Metric): numb
 export function targetOptions(metric: Metric, current: number | null): number[] {
   const scale = unit(metric);
   const max = Math.round(MAX_TARGETS[metric] * scale);
-  const first = Math.floor(((current ?? 0) * scale) / STEP + 1e-9) + 1;
+  const step = STEPS[metric];
+  const first = Math.floor(((current ?? 0) * scale) / step + 1e-9) + 1;
   const options = [];
-  for (let value = first * STEP; value <= max; value += STEP) options.push(value / scale);
+  for (let value = first * step; value <= max; value += step) options.push(value / scale);
   return options;
 }
 

@@ -56,7 +56,7 @@ function ProfileForm({ initial }: { initial: Profile }) {
         />
         <Text variant="caption">
           Repères de ce niveau : {percent(targets.singles)} aux simples, {percent(targets.doubles)} aux doubles,{' '}
-          {percent(targets.triples)} aux triples.
+          {percent(targets.triples)} aux triples. Ton niveau fixe la difficulté de départ, puis elle suit tes résultats.
         </Text>
       </Card>
       <Card>

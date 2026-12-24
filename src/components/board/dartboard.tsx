@@ -3,6 +3,7 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 
 import { Board, Fonts } from '@/constants/theme';
+import type { Drill } from '@/domain/darts/drills';
 import { BOARD_ORDER, type Dart, dartLabel } from '@/domain/darts/scoring';
 
 import { FlyingDart } from './dart';
@@ -12,13 +13,16 @@ const VIEW_BOX = `${-R.edge} ${-R.edge} ${R.edge * 2} ${R.edge * 2}`;
 
 type Props = {
   target: Dart;
+  /** Zones qui comptent comme une touche, en plus clair autour de celle visée. */
+  counted: readonly Dart[];
+  counts: Drill['counts'];
   size: number;
   /** Volée qui vient d'être lancée sur `target` : nombre de touches, ou null en attendant. */
   landed: number | null;
 };
 
 /** Cible de l'exercice. La zone visée bat en jaune, puis les fléchettes de la volée s'y plantent. */
-export function Dartboard({ target, size, landed }: Props) {
+export function Dartboard({ target, counted, counts, size, landed }: Props) {
   const still = useReducedMotion();
   const aimed = BOARD_ORDER.findIndex((n) => n === target.segment);
   const unit = size / (R.edge * 2);
@@ -47,6 +51,10 @@ export function Dartboard({ target, size, landed }: Props) {
         <Circle r={R.bull} fill={Board.red} stroke={Board.wire} strokeOpacity={0.6} />
         <Circle r={R.edge} fill="url(#light)" />
         <Circle r={R.doubleOut} fill="#0E1112" fillOpacity={0.42} />
+        {counts !== 'target' &&
+          counted.map((zone) => (
+            <Path key={dartLabel(zone)} d={zonePath(zone)} fill={Board.yellow} fillOpacity={0.38} stroke={Board.yellow} strokeWidth={1.5} />
+          ))}
         {BOARD_ORDER.map((n, i) => {
           const angle = (i * 18 * Math.PI) / 180;
           return (
@@ -54,7 +62,7 @@ export function Dartboard({ target, size, landed }: Props) {
               key={n}
               x={187 * Math.sin(angle)}
               y={-187 * Math.cos(angle) + 10}
-              fill={i === aimed ? Board.yellow : '#DDE3E6'}
+              fill={i === aimed || counted.some((z) => z.segment === n) ? Board.yellow : '#DDE3E6'}
               fontFamily={Fonts.display}
               fontSize={28}
               textAnchor="middle">
@@ -86,7 +94,7 @@ export function Dartboard({ target, size, landed }: Props) {
       {landed !== null &&
         !still &&
         [0, 1, 2].map((i) => {
-          const point = landingPoint(target, i, i < landed);
+          const point = landingPoint(target, i, i < landed, counts);
           return (
             <FlyingDart
               key={i}

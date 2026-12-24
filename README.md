@@ -4,8 +4,8 @@ Application mobile (iOS et Android) pour progresser aux fléchettes : analyse du
 
 ## Ce que fait l'app
 
-- **Aujourd'hui** : ton objectif (moyenne ou taux de réussite), le chemin parcouru et la prochaine séance. Deux séances sur trois visent l'objectif, les autres ton point faible. Chaque exercice donne une barre à battre, calculée sur tes derniers résultats.
-- **Jouer** : 301, 501 et 701 avec sorties conseillées, en solo ou de 2 à 4 joueurs sur le même téléphone, le Cricket (points aux autres, pour soi ou sans points ; ordre libre ou imposé), et sept exercices (doubles, triples, simples). Une partie à plusieurs interrompue se reprend là où elle en était.
+- **Aujourd'hui** : ton objectif (moyenne ou taux de réussite), le chemin parcouru et la prochaine séance. Deux séances sur trois visent l'objectif, les autres ton point faible. Chaque exercice donne une barre à ta portée, calculée sur tes derniers résultats, et ton record à battre.
+- **Jouer** : 301, 501 et 701 avec sorties conseillées, en solo ou de 2 à 4 joueurs sur le même téléphone, le Cricket (points aux autres, pour soi ou sans points ; ordre libre ou imposé), et onze exercices (doubles, triples, simples) répartis en trois paliers : facile, moyen, difficile. Une partie à plusieurs interrompue se reprend là où elle en était.
 - **Lancer** : la posture est détectée sur le téléphone à partir d'une vidéo au ralenti. L'app mesure le coude, l'épaule, la durée du geste et la régularité entre les lancers.
 - **Progrès** : l'évolution de la moyenne et des réussites, et l'historique.
 
@@ -46,6 +46,12 @@ Le jeton de l'app peut être extrait par quelqu'un qui possède l'app. Le serveu
 | `modules/pose-detector` | Le module natif : Apple Vision sur iOS, ML Kit sur Android |
 | `server` | Le serveur du coach IA |
 
+## Difficulté des exercices
+
+- **Paliers** : au palier facile, la zone qui compte est plus large que la zone visée (`counts` dans `src/domain/darts/drills.ts`). Ces exercices entraînent, mais n'entrent pas dans les taux de réussite.
+- **Changement de palier** (`src/domain/coaching/steps.ts`) : le niveau déclaré fixe le départ, puis les quatre derniers exercices de chaque compétence décident. Les séances pas encore commencées s'adaptent aussitôt.
+- **Barre** (`src/domain/coaching/aims.ts`) : le nombre de touches qu'un joueur dans sa forme habituelle atteint deux fois sur trois.
+
 ## Interface
 
 L'interface reprend la cible : ses couleurs, ses zones et ses fléchettes.
@@ -64,7 +70,7 @@ npm run lint
 
 ## Limites connues
 
-- **Seuils à recaler** : les repères de `src/domain/throw/findings.ts` et `TARGET_RATES` dans `src/domain/coaching/level.ts` sont des valeurs de départ, pas des normes validées.
+- **Seuils à recaler** : les repères de `src/domain/throw/findings.ts` sont des valeurs de départ. Ceux des exercices (`TARGET_RATES` et `STEP_RATES`, dans `src/domain/coaching`) viennent de lancers simulés, pas de vrais joueurs.
 - **Lâcher estimé** : il est placé au pic de vitesse du poignet. Les doigts et la fléchette ne sont pas suivis.
 - **Cadence** : sous 100 images par seconde, les durées ne sont pas fiables. L'app prévient.
 - **Analyse vidéo jamais essayée sur un téléphone** : l'app tourne sur Android, mais sans essai de la détection de posture sur une vraie vidéo. La partie iOS n'a pas encore été compilée.

@@ -1,4 +1,5 @@
 import { Board } from '@/constants/theme';
+import type { Drill } from '@/domain/darts/drills';
 import { BOARD_ORDER, type Dart, type Multiplier } from '@/domain/darts/scoring';
 
 /** Rayons en millimètres. Les doubles et triples sont un peu élargis pour rester lisibles. */
@@ -42,8 +43,13 @@ export function zonePath({ segment, multiplier }: Dart): string {
   return sector(BOARD_ORDER.findIndex((n) => n === segment), ...RINGS[multiplier]);
 }
 
-/** Point où planter la `i`-ième fléchette d'une volée dans la zone visée, ou juste à côté si elle manque. */
-export function landingPoint({ segment, multiplier }: Dart, i: number, hit: boolean): { x: number; y: number } {
+/** Point où planter la `i`-ième fléchette d'une volée dans la zone qui compte, ou juste à côté si elle manque. */
+export function landingPoint(
+  { segment, multiplier }: Dart,
+  i: number,
+  hit: boolean,
+  counts: Drill['counts'],
+): { x: number; y: number } {
   const spread = [-0.55, 0.5, 0.05][i % 3];
   if (segment === 25) {
     const r = hit ? 5 : 34;
@@ -52,6 +58,14 @@ export function landingPoint({ segment, multiplier }: Dart, i: number, hit: bool
   }
   const [inner, outer] = multiplier === 1 ? [R.tripleOut, R.doubleIn] : RINGS[multiplier];
   const middle = (inner + outer) / 2;
+  if (counts !== 'target') {
+    // Zone élargie : les touches se dispersent autour du point visé, les ratés tombent sur les numéros d'après.
+    const half = counts === 'neighbours' ? 27 : 9;
+    const turn = hit ? spread * half * 1.4 : (i % 2 === 0 ? 1 : -1) * (half + 7 + i * 2);
+    const angle = ((BOARD_ORDER.findIndex((n) => n === segment) * 18 + turn) * Math.PI) / 180;
+    const r = middle - (hit ? 6 : 14) - i * 8;
+    return { x: r * Math.sin(angle), y: -r * Math.cos(angle) };
+  }
   const r = hit ? middle + spread * (multiplier === 1 ? 12 : 4) : middle - 24 - i * 7;
   const angle = ((BOARD_ORDER.findIndex((n) => n === segment) * 18 + spread * (hit ? 12 : 15)) * Math.PI) / 180;
   return { x: r * Math.sin(angle), y: -r * Math.cos(angle) };

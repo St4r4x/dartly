@@ -1,4 +1,5 @@
 import { type Href, Link } from 'expo-router';
+import type { SQLiteDatabase } from 'expo-sqlite';
 import { useSQLiteContext } from 'expo-sqlite';
 import { StyleSheet, View } from 'react-native';
 
@@ -6,19 +7,29 @@ import { drillZone, MiniBoard } from '@/components/board/mini-board';
 import { Wedges } from '@/components/board/wedges';
 import { Appear } from '@/components/effects/appear';
 import { OngoingCard } from '@/components/match/ongoing-card';
+import { StepPips } from '@/components/step-pips';
 import { Card, Row, Screen, Text, Touch } from '@/components/ui';
 import { Radius, Spacing, type Tone, Tones } from '@/constants/theme';
-import { DRILLS, type Skill, SKILL_LABELS } from '@/domain/darts/drills';
+import { skillForms } from '@/domain/coaching/steps';
+import { DRILLS, type Skill, SKILL_LABELS, STEP_LABELS } from '@/domain/darts/drills';
 import { useQuery } from '@/hooks/use-query';
 import { ToneContext } from '@/hooks/use-theme';
 import { clearOngoingMatch, getOngoingMatch } from '@/storage/ongoing-match';
+import { getProfile } from '@/storage/profile';
+import { listSessions } from '@/storage/sessions';
 
 const STARTS = [301, 501, 701];
 const SKILLS: Skill[] = ['doubles', 'triples', 'singles'];
 
+async function loadForms(db: SQLiteDatabase) {
+  const [{ profile }, sessions] = [await getProfile(db), await listSessions(db)];
+  return skillForms(sessions, profile.level);
+}
+
 export default function TrainingScreen() {
   const db = useSQLiteContext();
   const { data: ongoing, reload } = useQuery(getOngoingMatch);
+  const { data: forms } = useQuery(loadForms);
 
   return (
     <Screen
@@ -64,14 +75,19 @@ export default function TrainingScreen() {
       {SKILLS.map((skill, i) => (
         <Appear key={skill} order={2 + i}>
           <Card>
-            <Text variant="heading">{SKILL_LABELS[skill]}</Text>
+            <View>
+              <Text variant="heading">{SKILL_LABELS[skill]}</Text>
+              <Text variant="caption">
+                {forms ? `Conseillé pour toi : ${STEP_LABELS[forms[skill].step].toLowerCase()}` : ' '}
+              </Text>
+            </View>
             {DRILLS.filter((d) => d.skill === skill).map((drill) => (
               <Row
                 key={drill.id}
                 icon={<MiniBoard zone={drillZone(drill)} />}
                 title={drill.name}
-                subtitle={drill.tagline}
-                value={`${drill.minutes} min`}
+                subtitle={`${drill.tagline}, ${drill.minutes}\u00A0min`}
+                trailing={<StepPips step={drill.step} />}
                 href={{ pathname: '/drill/[id]', params: { id: drill.id } }}
               />
             ))}

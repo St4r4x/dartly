@@ -1,5 +1,5 @@
 import { listNames } from '../format';
-import { getDrill, type Skill } from './drills';
+import { type Drill, getDrill, type Skill } from './drills';
 
 type SessionBase = {
   id: number;
@@ -56,6 +56,9 @@ export function describeMatch({ players }: MatchResult): { opponents: string; re
 export type SkillStat = { rate: number; darts: number };
 export type SkillStats = Record<Skill, SkillStat | null>;
 
+/** Compétence mesurée par un exercice. Une zone élargie entraîne, mais ne mesure rien. */
+const measuredSkill = (drill: Drill | undefined) => (drill?.counts === 'target' ? drill.skill : undefined);
+
 /** Nombre de fléchettes récentes prises en compte pour estimer le niveau. */
 const RECENT_DARTS = 300;
 
@@ -68,7 +71,7 @@ export function skillStats(sessions: readonly Session[]): SkillStats {
   };
   for (const s of sessions) {
     if (s.kind !== 'drill') continue;
-    const skill = getDrill(s.drillId)?.skill;
+    const skill = measuredSkill(getDrill(s.drillId));
     if (!skill || totals[skill].darts >= RECENT_DARTS) continue;
     totals[skill].hits += s.hits;
     totals[skill].darts += s.darts;
@@ -99,7 +102,7 @@ export function metricSeries(sessions: readonly Session[], metric: Metric): Metr
   for (const s of sessions) {
     if (s.kind === 'x01') {
       if (metric === 'average') points.push({ at: s.finishedAt, value: s.average });
-    } else if (s.kind === 'drill' && s.darts > 0 && getDrill(s.drillId)?.skill === metric) {
+    } else if (s.kind === 'drill' && s.darts > 0 && measuredSkill(getDrill(s.drillId)) === metric) {
       points.push({ at: s.finishedAt, value: s.hits / s.darts });
     }
   }

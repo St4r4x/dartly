@@ -16,12 +16,14 @@ type Props = {
   icon?: ReactNode;
   /** Valeur courte alignée à droite. */
   value?: string;
+  /** Dessin à droite, à la place de `value`. */
+  trailing?: ReactNode;
   done?: boolean;
   href?: Href;
 };
 
 /** Ligne de liste, cliquable si `href` est fourni. */
-export function Row({ title, subtitle, icon, value, done, href }: Props) {
+export function Row({ title, subtitle, icon, value, trailing, done, href }: Props) {
   const theme = useTheme();
   const content = (
     <>
@@ -46,6 +48,7 @@ export function Row({ title, subtitle, icon, value, done, href }: Props) {
           {value}
         </Text>
       )}
+      {trailing}
       {href && (
         <Svg width={10} height={16} viewBox="0 0 10 16">
           <Path d="M2 2 L8 8 L2 14" fill="none" stroke={theme.textSecondary} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />

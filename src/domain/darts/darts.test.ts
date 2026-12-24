@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { suggestCheckout } from './checkout';
-import { drillProgress, DRILLS, getDrill } from './drills';
+import { countedZones, countQuestion, drillAtStep, drillProgress, DRILLS, getDrill } from './drills';
 import { type Dart, dartLabel, dartScore, isValidDart, MISS } from './scoring';
 import { describeMatch, metricSeries, recentAverage, type Session, skillStats } from './sessions';
 import { replayX01, x01Stats } from './x01';
@@ -103,6 +103,27 @@ describe('exercices', () => {
     expect(drillProgress(bob, [0, 0, 0, 0, 0, 3])).toMatchObject({ points: -3, done: true, index: 5 });
     expect(drillProgress(bob, Array(21).fill(3)).points).toBe(1437);
   });
+
+  it('élargit la zone des exercices faciles', () => {
+    const [around, half, near, exact] = ['around-20', 'half-clock', 'near-doubles', 'finishing-doubles'].map((id) => getDrill(id)!);
+    expect(countedZones(around, S(20))).toEqual([S(5), S(20), S(1)]);
+    expect(countQuestion(around, S(20))).toBe('Combien dans le 5, le 20 ou le 1 ?');
+    expect(countQuestion(near, D(16))).toBe('Combien dans le 16 ?');
+    expect(countedZones(exact, D(16))).toEqual([D(16)]);
+    // Avec les voisins, la petite horloge couvre toute la cible.
+    const covered = half.targets.flatMap((target) => countedZones(half, target).map((z) => z.segment));
+    expect(new Set(covered).size).toBe(20);
+  });
+
+  it('propose la version voisine d’un exercice', () => {
+    const next = (id: string, offset: -1 | 1) => drillAtStep(getDrill(id)!, offset)?.id;
+    expect(next('clock', -1)).toBe('half-clock');
+    expect(next('s20-series', -1)).toBe('around-20');
+    expect(next('bobs-27', -1)).toBe('finishing-doubles');
+    expect(next('near-triples', 1)).toBe('t20-series');
+    expect(next('near-triples', -1)).toBeUndefined();
+    expect(next('clock', 1)).toBeUndefined();
+  });
 });
 
 describe('statistiques', () => {
@@ -115,6 +136,10 @@ describe('statistiques', () => {
 
   it('calcule la réussite par compétence', () => {
     expect(skillStats(sessions)).toEqual({ singles: null, doubles: null, triples: { rate: 0.2, darts: 30 } });
+    // Une zone élargie entraîne, mais ne compte pas dans la réussite aux triples.
+    const near: Session = { ...sessions[1], id: 4, kind: 'drill', drillId: 'near-triples', darts: 27, hits: 20, points: null };
+    expect(skillStats([near, ...sessions])).toEqual(skillStats(sessions));
+    expect(metricSeries([near, ...sessions], 'triples')).toHaveLength(1);
   });
 
   it('pondère la moyenne par le nombre de fléchettes', () => {

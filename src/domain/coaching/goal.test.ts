@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { getDrill } from '../darts/drills';
 import type { Session } from '../darts/sessions';
-import { averageAim, drillAim, itemAim } from './aims';
+import { AIM_CHANCE, asPlayed, averageAim, drillAim, drillRecord, itemAim } from './aims';
 import { describeGoal, type Goal, goalProgress, setGoal, suggestTarget, targetOptions } from './goal';
 import type { PlanItem } from './plan';
 
@@ -22,7 +22,8 @@ describe('choix de la cible', () => {
   it('ne propose que des cibles au-dessus du niveau actuel', () => {
     expect(targetOptions('average', 41.2).slice(0, 3)).toEqual([45, 50, 55]);
     expect(targetOptions('average', 45)[0]).toBe(50);
-    expect(targetOptions('doubles', 0.25)[0]).toBe(0.3);
+    expect(targetOptions('doubles', 0.07).slice(0, 3)).toEqual([0.08, 0.1, 0.12]);
+    expect(targetOptions('singles', 0.52)[0]).toBe(0.55);
     expect(targetOptions('doubles', 0.7)).toEqual([]);
   });
 
@@ -30,8 +31,9 @@ describe('choix de la cible', () => {
     expect(suggestTarget('average', 41.2, 'beginner')).toBe(45);
     expect(suggestTarget('average', 44.5, 'beginner')).toBe(50);
     expect(suggestTarget('average', null, 'intermediate')).toBe(45);
-    expect(suggestTarget('doubles', null, 'intermediate')).toBe(0.25);
-    expect(suggestTarget('singles', null, 'beginner')).toBe(0.35);
+    expect(suggestTarget('doubles', null, 'intermediate')).toBe(0.14);
+    expect(suggestTarget('doubles', 0.07, 'intermediate')).toBe(0.1);
+    expect(suggestTarget('singles', null, 'beginner')).toBe(0.45);
     expect(suggestTarget('doubles', 0.7, 'advanced')).toBeNull();
   });
 
@@ -88,31 +90,71 @@ describe('suivi de l’objectif', () => {
 describe('barre à battre', () => {
   const t20 = getDrill('t20-series')!;
 
-  it('demande une touche de plus que les trois derniers passages', () => {
+  it('suit les trois derniers passages, un peu en dessous de la moyenne', () => {
     const runs = history(drill('t20-series', 30), drill('t20-series', 5), drill('t20-series', 4), drill('t20-series', 6));
-    expect(drillAim(t20, runs)).toBe(6);
+    expect(drillAim(t20, runs)).toBe(4);
+  });
+
+  it('reste à portée deux fois sur trois', () => {
+    const atLeast = (hits: number, darts: number, rate: number) => {
+      let total = 0;
+      for (let k = hits; k <= darts; k++) {
+        let c = 1;
+        for (let i = 1; i <= k; i++) c *= (darts - k + i) / i;
+        total += c * rate ** k * (1 - rate) ** (darts - k);
+      }
+      return total;
+    };
+    for (let hits = 2; hits < 30; hits++) {
+      const aim = drillAim(t20, history(drill('t20-series', hits)))!;
+      expect(atLeast(aim, 30, hits / 30)).toBeGreaterThanOrEqual(AIM_CHANCE);
+      expect(atLeast(aim + 1, 30, hits / 30)).toBeLessThan(AIM_CHANCE);
+    }
+    expect(drillAim(t20, history(drill('t20-series', 0)))).toBe(1);
+  });
+
+  it('retient le record', () => {
+    const runs = history(drill('t20-series', 9), drill('t20-series', 4), drill('triples-switch', 12, 45));
+    expect(drillRecord(t20, runs)).toBe(9);
+    expect(drillRecord(t20, [])).toBeNull();
+    const bob = (points: number) => (base: { id: number; finishedAt: string }): Session => ({
+      ...drill('bobs-27', 2, 63)(base), points,
+    } as Session);
+    expect(drillRecord(getDrill('bobs-27')!, history(bob(84), bob(-3)))).toBe(84);
   });
 
   it('se rabat sur la compétence, sans dépasser le maximum', () => {
-    expect(drillAim(t20, history(drill('triples-switch', 9, 45)))).toBe(7);
+    expect(drillAim(t20, history(drill('triples-switch', 9, 45)))).toBe(5);
+    // Une zone élargie ne dit rien de la vraie, et inversement.
+    expect(drillAim(t20, history(drill('near-triples', 12, 27)))).toBeNull();
+    expect(drillAim(getDrill('near-triples')!, history(drill('t20-series', 5)))).toBeNull();
     expect(drillAim(t20, history(drill('t20-series', 30)))).toBe(30);
     expect(drillAim(t20, history(drill('clock', 40, 60)))).toBeNull();
     expect(drillAim(getDrill('bobs-27')!, history(drill('doubles-tour', 9, 63)))).toBeNull();
   });
 
-  it('vise le point au-dessus de la moyenne récente', () => {
-    expect(averageAim(history(game(41.2)))).toBe(42);
+  it('vise un peu moins que la moyenne récente', () => {
+    expect(averageAim(history(game(41.2)))).toBe(39);
+    expect(averageAim(history(game(20)))).toBe(19);
     expect(averageAim([])).toBeNull();
   });
 
   it('garde pour un élément fait la barre d’avant l’essai', () => {
     const item: PlanItem = { id: 'p-1', kind: 'drill', drillId: 't20-series', title: '', minutes: 8 };
     const before = [drill('t20-series', 5)] as const;
-    expect(itemAim(item, history(...before))).toEqual({ unit: 'hits', aim: 6, result: null, darts: 30 });
+    expect(itemAim(item, history(...before))).toEqual({ unit: 'hits', aim: 4, result: null, darts: 30 });
     const after = history(...before, drill('t20-series', 9, 30, 'p-1'), drill('t20-series', 20));
-    expect(itemAim(item, after)).toEqual({ unit: 'hits', aim: 6, result: 9, darts: 30 });
+    expect(itemAim(item, after)).toEqual({ unit: 'hits', aim: 4, result: 9, darts: 30 });
     const x01: PlanItem = { id: 'p-2', kind: 'x01', title: '', minutes: 10 };
-    expect(itemAim(x01, history(game(40), game(47.5, 'p-2')))).toMatchObject({ aim: 41, result: 47.5 });
+    expect(itemAim(x01, history(game(40), game(47.5, 'p-2')))).toMatchObject({ aim: 38, result: 47.5 });
     expect(itemAim({ id: 'p-3', kind: 'throw', title: '', minutes: 5 }, after)).toBeNull();
+  });
+
+  it('retient la version vraiment jouée d’un élément du programme', () => {
+    const item: PlanItem = { id: 'p-1', kind: 'drill', drillId: 't20-series', title: 'Série au triple 20', minutes: 8 };
+    expect(asPlayed(item, [])).toBe(item);
+    const played = asPlayed(item, history(drill('near-triples', 12, 27, 'p-1')));
+    expect(played).toMatchObject({ drillId: 'near-triples', title: 'Approche des triples' });
+    expect(itemAim(played, history(drill('near-triples', 12, 27, 'p-1')))).toMatchObject({ result: 12, darts: 27 });
   });
 });

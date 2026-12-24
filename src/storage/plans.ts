@@ -1,19 +1,25 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { generatePlan, keepStarted, type Plan, weekStartOf } from '@/domain/coaching/plan';
-import { skillStats } from '@/domain/darts/sessions';
+import { generatePlan, isOutdated, keepStarted, type Plan, weekStartOf } from '@/domain/coaching/plan';
+import { skillForms } from '@/domain/coaching/steps';
 
 import { getGoal } from './goal';
 import { getProfile } from './profile';
 import { listSessions } from './sessions';
 
-/** Programme de la semaine en cours, créé à la première demande. */
+/** Programme de la semaine en cours, créé à la première demande et adapté dès que le joueur change de palier. */
 export async function getCurrentPlan(db: SQLiteDatabase): Promise<Plan> {
+  const [plan, { profile }, sessions] = [await readCurrentPlan(db), await getProfile(db), await listSessions(db)];
+  if (!plan) return rebuildCurrentPlan(db);
+  return isOutdated(plan, skillForms(sessions, profile.level)) ? adapt(db, plan) : plan;
+}
+
+async function readCurrentPlan(db: SQLiteDatabase): Promise<Plan | null> {
   const row = await db.getFirstAsync<{ plan: string }>(
     'SELECT plan FROM plans WHERE week_start = ?',
     weekStartOf(new Date()),
   );
-  return row ? JSON.parse(row.plan) : rebuildCurrentPlan(db);
+  return row && JSON.parse(row.plan);
 }
 
 /** Refait toute la semaine à partir du profil, de l'objectif et des derniers résultats. */
@@ -23,15 +29,19 @@ export async function rebuildCurrentPlan(db: SQLiteDatabase): Promise<Plan> {
 
 /** Adapte la semaine à un nouveau profil ou à un nouvel objectif, sans toucher aux séances commencées. */
 export async function refreshCurrentPlan(db: SQLiteDatabase): Promise<Plan> {
-  const [plan, done] = [await getCurrentPlan(db), await listDoneItemIds(db)];
-  return savePlan(db, keepStarted(plan, await newPlan(db), done));
+  const plan = await readCurrentPlan(db);
+  return plan ? adapt(db, plan) : rebuildCurrentPlan(db);
+}
+
+async function adapt(db: SQLiteDatabase, plan: Plan): Promise<Plan> {
+  return savePlan(db, keepStarted(plan, await newPlan(db), await listDoneItemIds(db)));
 }
 
 async function newPlan(db: SQLiteDatabase): Promise<Plan> {
   const [{ profile }, goal, sessions] = [await getProfile(db), await getGoal(db), await listSessions(db)];
   const now = new Date();
   return generatePlan({
-    stats: skillStats(sessions),
+    forms: skillForms(sessions, profile.level),
     goal,
     level: profile.level,
     sessionsPerWeek: profile.sessionsPerWeek,

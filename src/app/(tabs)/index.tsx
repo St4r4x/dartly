@@ -10,7 +10,7 @@ import { GoalHero } from '@/components/goal-hero';
 import { PlanIcon } from '@/components/plan-icon';
 import { Button, Card, Row, Screen, StatRow, Text, Touch } from '@/components/ui';
 import { Tones } from '@/constants/theme';
-import { itemAim } from '@/domain/coaching/aims';
+import { asPlayed, itemAim } from '@/domain/coaching/aims';
 import { nextSession, type PlanItem } from '@/domain/coaching/plan';
 import { SKILL_LABELS } from '@/domain/darts/drills';
 import { recentAverage, type Session, skillStats } from '@/domain/darts/sessions';
@@ -48,7 +48,8 @@ export default function TodayScreen() {
 
   const { plan, done, sessions, goal, profileSaved } = data;
   const next = nextSession(plan, done);
-  const upcoming = next?.items.find((item) => !done.has(item.id));
+  const items = next?.items.map((item) => asPlayed(item, sessions)) ?? [];
+  const upcoming = items.find((item) => !done.has(item.id));
   const stats = skillStats(sessions);
   const average = recentAverage(sessions);
   const orNone = (value: string | null) => value ?? '–';
@@ -80,9 +81,9 @@ export default function TodayScreen() {
               <Text variant="title">
                 {next.title} : {SKILL_LABELS[next.focus].toLowerCase()}
               </Text>
-              <Text variant="caption">{next.items.reduce((n, i) => n + i.minutes, 0)} min environ</Text>
+              <Text variant="caption">{items.reduce((n, i) => n + i.minutes, 0)} min environ</Text>
             </View>
-            {next.items.map((item) => (
+            {items.map((item) => (
               <Row
                 key={item.id}
                 icon={<PlanIcon item={item} />}
@@ -97,7 +98,7 @@ export default function TodayScreen() {
               <Button
                 // Un seul bouton jaune à la fois : l'objectif ou le profil passent d'abord.
                 kind={goal ? 'primary' : 'secondary'}
-                title={next.items.some((i) => done.has(i.id)) ? 'Continuer la séance' : 'Commencer la séance'}
+                title={items.some((i) => done.has(i.id)) ? 'Continuer la séance' : 'Commencer la séance'}
               />
             </Link>
           </Card>

@@ -76,7 +76,7 @@ function MetricChart({ sessions, metric, goal }: { sessions: Session[]; metric: 
         <Text color="textSecondary">
           {metric === 'average'
             ? 'Termine une partie de 501 pour voir ta première mesure.'
-            : 'Termine un exercice de cette catégorie pour voir ta première mesure.'}
+            : 'Termine un exercice moyen ou difficile de cette catégorie pour voir ta première mesure.'}
         </Text>
       </View>
     );

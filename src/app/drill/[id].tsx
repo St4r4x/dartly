@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
@@ -10,10 +10,20 @@ import { KeepAwake } from '@/components/keep-awake';
 import { ResultHero } from '@/components/result-hero';
 import { Button, Card, Key, Screen, StatRow, Text } from '@/components/ui';
 import { Board, Spacing, type Tone } from '@/constants/theme';
-import { drillAim } from '@/domain/coaching/aims';
-import { DARTS_PER_TARGET, type Drill, drillProgress, getDrill, type Skill, targetLabel } from '@/domain/darts/drills';
+import { drillAim, drillRecord } from '@/domain/coaching/aims';
+import {
+  countedZones,
+  countQuestion,
+  DARTS_PER_TARGET,
+  type Drill,
+  drillAtStep,
+  drillProgress,
+  getDrill,
+  type Skill,
+  targetLabel,
+} from '@/domain/darts/drills';
 import type { Dart } from '@/domain/darts/scoring';
-import { percent } from '@/domain/format';
+import { percent, plural } from '@/domain/format';
 import { useDuration } from '@/hooks/use-duration';
 import { useQuery } from '@/hooks/use-query';
 import { useSaveSession } from '@/hooks/use-save-session';
@@ -38,7 +48,7 @@ export default function DrillScreen() {
   return (
     <>
       <Stack.Screen options={{ title: drill.name }} />
-      <DrillRunner drill={drill} planItemId={planItemId} />
+      <DrillRunner key={drill.id} drill={drill} planItemId={planItemId} />
     </>
   );
 }
@@ -52,6 +62,7 @@ function DrillRunner({ drill, planItemId }: { drill: Drill; planItemId: string |
 
   const { data: sessions } = useQuery(listSessions);
   const aim = sessions ? drillAim(drill, sessions) : null;
+  const record = sessions ? drillRecord(drill, sessions) : null;
 
   useEffect(() => {
     if (!landing) return;
@@ -75,21 +86,23 @@ function DrillRunner({ drill, planItemId }: { drill: Drill; planItemId: string |
   if (!shown) {
     const out = progress.points !== null && progress.points <= 0;
     const reached = aim !== null && progress.hits >= aim;
+    const newRecord = record !== null && !out && (progress.points ?? progress.hits) > record;
     return (
       <Screen
         tone={out ? 'red' : 'green'}
-        overlay={reached && <FallingSegments />}
+        overlay={(reached || newRecord) && <FallingSegments />}
         hero={
           <ResultHero
             value={percent(progress.hits / progress.attempts)}
             title={out ? 'Éliminé' : 'Exercice terminé'}
-            subtitle={
-              aim === null
-                ? 'Première mesure. Elle servira de repère la prochaine fois.'
-                : reached
-                  ? `Objectif atteint : tu visais ${aim}. La prochaine fois, la barre montera.`
-                  : `Tu visais ${aim}. Il t’en manque ${aim - progress.hits}.`
-            }
+            subtitle={[
+              newRecord && `Nouveau record ! L’ancien était de ${formatResult(drill, record)}.`,
+              aim !== null &&
+                (reached ? `Objectif atteint : tu visais ${aim}.` : `Tu visais ${aim}. Il t’en manque ${aim - progress.hits}.`),
+              record === null && 'Première mesure. Elle servira de repère la prochaine fois.',
+            ]
+              .filter(Boolean)
+              .join(' ')}
           />
         }>
         <Card>
@@ -127,7 +140,13 @@ function DrillRunner({ drill, planItemId }: { drill: Drill; planItemId: string |
         <>
           <VolleyStrip hits={hits} count={drill.targets.length} />
           <View style={styles.board}>
-            <Dartboard target={shown} size={Math.min(width - 2 * Spacing.lg, 300, Math.max(180, height - 460))} landed={landing?.hits ?? null} />
+            <Dartboard
+              target={shown}
+              counted={countedZones(drill, shown)}
+              counts={drill.counts}
+              size={Math.min(width - 2 * Spacing.lg, 300, Math.max(180, height - 460))}
+              landed={landing?.hits ?? null}
+            />
           </View>
           <View style={styles.aim}>
             <Text variant="display">{targetLabel(shown)}</Text>
@@ -147,7 +166,7 @@ function DrillRunner({ drill, planItemId }: { drill: Drill; planItemId: string |
       }>
       <KeepAwake />
       <Text variant="strong" style={styles.question}>
-        Combien de fléchettes touchées ?
+        {countQuestion(drill, shown)}
       </Text>
       <View style={styles.row}>
         {[0, 1, 2, 3].map((n) => (
@@ -155,16 +174,32 @@ function DrillRunner({ drill, planItemId }: { drill: Drill; planItemId: string |
         ))}
       </View>
       {hits.length === 0 ? (
-        <Text color="textSecondary">
-          {drill.howTo}
-          {aim !== null &&
-            ` Vise ${aim} sur ${drill.targets.length * DARTS_PER_TARGET} : un peu mieux que d’habitude.`}
-        </Text>
+        <>
+          <Text color="textSecondary">
+            {drill.howTo}
+            {aim !== null && ` Objectif : ${aim} sur ${drill.targets.length * DARTS_PER_TARGET}.`}
+            {record !== null && ` Ton record : ${formatResult(drill, record)}.`}
+          </Text>
+          <View>
+            <StepLink label="Plus facile" drill={drillAtStep(drill, -1)} />
+            <StepLink label="Plus dur" drill={drillAtStep(drill, 1)} />
+          </View>
+        </>
       ) : (
         <Button kind="plain" title="Annuler la dernière volée" onPress={undo} />
       )}
     </Screen>
   );
+}
+
+const formatResult = (drill: Drill, value: number) =>
+  drill.scoring === 'bobs27' ? plural(value, 'point') : plural(value, 'touche');
+
+/** Remplace l'exercice par sa version au palier voisin. Au programme, elle compte pour le même élément. */
+function StepLink({ label, drill }: { label: string; drill: Drill | undefined }) {
+  const router = useRouter();
+  if (!drill) return null;
+  return <Button kind="plain" title={`${label} : ${drill.name}`} onPress={() => router.setParams({ id: drill.id })} />;
 }
 
 /** Une barre par volée, remplie selon le nombre de touches. */
