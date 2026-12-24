@@ -1,0 +1,60 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { Spacing } from '@/constants/theme';
+import { type Dart, dartLabel, MISS, type Multiplier } from '@/domain/darts/scoring';
+
+import { Key, Segmented } from './ui';
+
+const MULTIPLIERS = [
+  { value: 1, label: 'Simple' },
+  { value: 2, label: 'Double' },
+  { value: 3, label: 'Triple' },
+] as const;
+
+const ROWS = [0, 1, 2, 3].map((row) => Array.from({ length: 5 }, (_, i) => 20 - row * 5 - i));
+
+/** Saisie fléchette par fléchette. Le multiplicateur revient à « Simple » après chaque appui. */
+export function DartPad({
+  onDart,
+  onUndo,
+  canUndo,
+}: {
+  onDart: (dart: Dart) => void;
+  onUndo: () => void;
+  canUndo: boolean;
+}) {
+  const [multiplier, setMultiplier] = useState<Multiplier>(1);
+  const press = (dart: Dart) => {
+    onDart(dart);
+    setMultiplier(1);
+  };
+  const bull: Dart = { segment: 25, multiplier: multiplier === 2 ? 2 : 1 };
+
+  return (
+    <View style={styles.pad}>
+      <Segmented label="Multiplicateur" options={MULTIPLIERS} value={multiplier} onChange={setMultiplier} />
+      {ROWS.map((row) => (
+        <View key={row[0]} style={styles.row}>
+          {row.map((segment) => (
+            <Key
+              key={segment}
+              label={dartLabel({ segment, multiplier })}
+              onPress={() => press({ segment, multiplier })}
+            />
+          ))}
+        </View>
+      ))}
+      <View style={styles.row}>
+        <Key label={dartLabel(bull)} disabled={multiplier === 3} onPress={() => press(bull)} />
+        <Key label="Raté" onPress={() => press(MISS)} />
+        <Key label="Annuler" quiet disabled={!canUndo} onPress={onUndo} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  pad: { gap: Spacing.sm },
+  row: { flexDirection: 'row', gap: Spacing.sm },
+});

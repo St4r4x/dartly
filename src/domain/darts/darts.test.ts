@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+
+import { suggestCheckout } from './checkout';
+import { drillProgress, DRILLS, getDrill } from './drills';
+import { type Dart, dartLabel, dartScore, isValidDart, MISS } from './scoring';
+import { metricSeries, recentAverage, type Session, skillStats } from './sessions';
+import { replayX01, x01Stats } from './x01';
+
+const T = (segment: number): Dart => ({ segment, multiplier: 3 });
+const D = (segment: number): Dart => ({ segment, multiplier: 2 });
+const S = (segment: number): Dart => ({ segment, multiplier: 1 });
+const labels = (darts: Dart[] | null) => darts?.map(dartLabel).join(' ') ?? null;
+
+describe('x01', () => {
+  it('déroule un 501 parfait en 9 fléchettes', () => {
+    const state = replayX01(501, [...Array(7).fill(T(20)), T(19), D(12)]);
+    expect(state).toMatchObject({ finished: true, remaining: 0, checkoutAttempts: 1 });
+    expect(state.visits.map((v) => v.scored)).toEqual([180, 180, 141]);
+    expect(x01Stats(state)).toEqual({ darts: 9, average: 167, first9: 167, best: 180, checkoutRate: 1 });
+  });
+
+  it.each([
+    ['dépasse le reste', [T(20)]],
+    ['laisse 1 point', [S(19), S(20)]],
+    ['tombe à zéro sans double', [S(20), S(20)]],
+  ])('annule la volée quand elle %s', (_, last) => {
+    const state = replayX01(40, last);
+    expect(state.visits).toEqual([{ darts: last, scored: 0, bust: true, remainingAfter: 40 }]);
+    expect(state.remaining).toBe(40);
+  });
+
+  it('repart du score de début de volée après un bust', () => {
+    const state = replayX01(101, [S(20), S(20), S(1), T(20), D(20)]);
+    expect(state.finished).toBe(false);
+    expect(state.visits.map((v) => v.remainingAfter)).toEqual([60, 60]);
+  });
+
+  it('compte trois fléchettes pour un bust et une tentative par double possible', () => {
+    const state = replayX01(40, [S(20), D(20), MISS, D(20)]);
+    // S20 (40 restants), D20 (bust), raté (40), D20 gagnant : quatre tentatives.
+    expect(state.finished).toBe(true);
+    expect(state.checkoutAttempts).toBe(4);
+    expect(x01Stats(state).darts).toBe(5);
+    expect(x01Stats(state).checkoutRate).toBe(1 / 4);
+  });
+
+  it('gère une partie vide', () => {
+    expect(x01Stats(replayX01(501, []))).toMatchObject({ darts: 0, average: 0, checkoutRate: null });
+  });
+});
+
+describe('sorties conseillées', () => {
+  it.each([
+    [170, 'T20 T20 Bull'],
+    [141, 'T20 T19 D12'],
+    [100, 'T20 D20'],
+    [40, 'D20'],
+    [50, 'Bull'],
+    [32, 'D16'],
+  ])('%i → %s', (remaining, route) => {
+    expect(labels(suggestCheckout(remaining, 3))).toBe(route);
+  });
+
+  it('renvoie null seulement pour les scores impossibles à finir', () => {
+    const impossible = [];
+    for (let n = 2; n <= 180; n++) {
+      const route = suggestCheckout(n, 3);
+      if (!route) {
+        impossible.push(n);
+        continue;
+      }
+      expect(route.every(isValidDart)).toBe(true);
+      expect(route.reduce((s, d) => s + dartScore(d), 0)).toBe(n);
+      expect(route.at(-1)!.multiplier).toBe(2);
+    }
+    expect(impossible.filter((n) => n <= 170)).toEqual([159, 162, 163, 165, 166, 168, 169]);
+  });
+
+  it('tient compte des fléchettes restantes', () => {
+    expect(suggestCheckout(100, 1)).toBeNull();
+    expect(suggestCheckout(170, 2)).toBeNull();
+  });
+});
+
+describe('exercices', () => {
+  it('a des cibles valides et des identifiants uniques', () => {
+    expect(new Set(DRILLS.map((d) => d.id)).size).toBe(DRILLS.length);
+    for (const d of DRILLS) expect(d.targets.every(isValidDart)).toBe(true);
+  });
+
+  it('avance de cible en cible puis se termine', () => {
+    const drill = getDrill('t20-series')!;
+    expect(drillProgress(drill, [])).toMatchObject({ index: 0, done: false, hits: 0, attempts: 0 });
+    expect(drillProgress(drill, [2, 0])).toMatchObject({ index: 2, hits: 2, attempts: 6, points: null });
+    expect(drillProgress(drill, Array(10).fill(1))).toMatchObject({ done: true, target: null, attempts: 30 });
+  });
+
+  it("applique le barème du Bob's 27", () => {
+    const bob = getDrill('bobs-27')!;
+    expect(drillProgress(bob, [1]).points).toBe(29);
+    expect(drillProgress(bob, [0]).points).toBe(25);
+    // 27 − 2 − 4 − 6 − 8 − 10 = −3 : éliminé au cinquième double.
+    expect(drillProgress(bob, [0, 0, 0, 0, 0, 3])).toMatchObject({ points: -3, done: true, index: 5 });
+    expect(drillProgress(bob, Array(21).fill(3)).points).toBe(1437);
+  });
+});
+
+describe('statistiques', () => {
+  const base = { durationS: 60, planItemId: null };
+  const sessions: Session[] = [
+    { ...base, id: 3, kind: 'x01', finishedAt: '2026-01-03', darts: 30, start: 501, average: 60, checkoutAttempts: 2 },
+    { ...base, id: 2, kind: 'drill', finishedAt: '2026-01-02', darts: 30, drillId: 't20-series', hits: 6, points: null },
+    { ...base, id: 1, kind: 'x01', finishedAt: '2026-01-01', darts: 60, start: 501, average: 30, checkoutAttempts: 1 },
+  ];
+
+  it('calcule la réussite par compétence', () => {
+    expect(skillStats(sessions)).toEqual({ singles: null, doubles: null, triples: { rate: 0.2, darts: 30 } });
+  });
+
+  it('pondère la moyenne par le nombre de fléchettes', () => {
+    expect(recentAverage(sessions)).toBe(40);
+    expect(recentAverage([])).toBeNull();
+  });
+
+  it('trie les points par date', () => {
+    expect(metricSeries(sessions, 'average').map((p) => p.value)).toEqual([30, 60]);
+  });
+});

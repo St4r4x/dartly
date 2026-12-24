@@ -1,0 +1,22 @@
+/** Nombre avec une virgule décimale. */
+export function decimal(value: number, digits = 1): string {
+  return value.toFixed(digits).replace('.', ',');
+}
+
+export function percent(rate: number): string {
+  return `${Math.round(rate * 100)} %`;
+}
+
+const MONTHS = [
+  'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.',
+];
+
+/** « 24 déc. », en heure locale. */
+export function shortDate(iso: string): string {
+  const date = new Date(iso);
+  return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+}
+
+export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
+  return `${count} ${count >= 2 ? pluralForm : singular}`;
+}
