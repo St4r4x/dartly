@@ -68,6 +68,8 @@ npm run typecheck
 npm run lint
 ```
 
+La CI relance ces trois commandes sur chaque PR. Si tout passe, la PR est fusionnée dans `main` automatiquement, en un seul commit. Pour la garder ouverte, crée-la en brouillon.
+
 ## Limites connues
 
 - **Seuils à recaler** : les repères de `src/domain/throw/findings.ts` sont des valeurs de départ. Ceux des exercices (`TARGET_RATES` et `STEP_RATES`, dans `src/domain/coaching`) viennent de lancers simulés, pas de vrais joueurs.
