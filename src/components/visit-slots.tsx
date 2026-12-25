@@ -2,7 +2,8 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 
 import { Board, Radius, Spacing } from '@/constants/theme';
-import { type Dart, dartLabel, dartScore } from '@/domain/darts/scoring';
+import { type Dart, dartScore } from '@/domain/darts/scoring';
+import { useTexts } from '@/hooks/use-language';
 import { useTheme } from '@/hooks/use-theme';
 
 import { DartDrawing } from './board/dart';
@@ -19,6 +20,7 @@ type Props = {
 
 /** Les trois fléchettes de la volée, aux couleurs des zones touchées. La prochaine à lancer est encadrée. */
 export function VisitSlots({ darts, previous = [], total }: Props) {
+  const t = useTexts();
   const theme = useTheme();
   const still = useReducedMotion();
   const past = darts.length === 0;
@@ -35,14 +37,14 @@ export function VisitSlots({ darts, previous = [], total }: Props) {
               <Animated.View
                 key={past ? 'past' : 'now'}
                 accessible
-                accessibilityLabel={past ? `Volée précédente : ${dartLabel(dart)}` : dartLabel(dart)}
+                accessibilityLabel={past ? t.x01.lastVisitDart(t.dart(dart)) : t.dart(dart)}
                 style={[
                   styles.fill,
                   { backgroundColor: zoneColors(dart).fill, borderColor: theme.border, opacity: past ? 0.4 : 1 },
                   !past && !still && styles.land,
                 ]}>
                 <Text variant="heading" style={{ color: zoneColors(dart).ink }}>
-                  {dartLabel(dart)}
+                  {t.dart(dart)}
                 </Text>
               </Animated.View>
             ) : (

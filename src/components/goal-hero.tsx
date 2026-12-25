@@ -6,12 +6,13 @@ import { Button, Text } from '@/components/ui';
 import { Fonts, Spacing } from '@/constants/theme';
 import { describeGoal, formatMetric, type Goal, goalProgress } from '@/domain/coaching/goal';
 import type { Session } from '@/domain/darts/sessions';
-import { shortDate } from '@/domain/format';
+import { useTexts } from '@/hooks/use-language';
 
 const RING = 164;
 
 /** Objectif du joueur et chemin parcouru, ou invitation à en fixer un. */
 export function GoalHero({ goal, sessions }: { goal: Goal | null; sessions: Session[] }) {
+  const t = useTexts();
   if (!goal) {
     return (
       <>
@@ -20,19 +21,19 @@ export function GoalHero({ goal, sessions }: { goal: Goal | null; sessions: Sess
             <Text style={styles.value}>?</Text>
           </GoalRing>
           <View style={styles.texts}>
-            <Text variant="title">Fixe-toi un objectif</Text>
-            <Text color="textSecondary">Tes séances seront construites pour t’y amener.</Text>
+            <Text variant="title">{t.goal.invite}</Text>
+            <Text color="textSecondary">{t.goal.inviteText}</Text>
           </View>
         </View>
         <Link href="/goal" asChild>
-          <Button title="Choisir mon objectif" />
+          <Button title={t.goal.choose} />
         </Link>
       </>
     );
   }
 
   const { start, current, ratio, reached } = goalProgress(goal, sessions);
-  const format = (value: number) => formatMetric(goal.metric, value);
+  const format = (value: number) => formatMetric(goal.metric, value, t);
   const value = current === null ? '–' : format(current);
 
   return (
@@ -40,24 +41,24 @@ export function GoalHero({ goal, sessions }: { goal: Goal | null; sessions: Sess
       <View style={styles.row}>
         <GoalRing ratio={reached ? 1 : ratio} size={RING}>
           <Text style={[styles.value, value.length > 4 && styles.long]}>{value}</Text>
-          <Text variant="caption">{reached ? 'atteint' : 'en ce moment'}</Text>
+          <Text variant="caption">{reached ? t.goal.reachedShort : t.goal.now}</Text>
         </GoalRing>
         <View style={styles.texts}>
-          <Text variant="strong">{reached ? 'Objectif atteint !' : 'Objectif'}</Text>
-          <Text variant="title">{describeGoal(goal)}</Text>
+          <Text variant="strong">{reached ? t.goal.reached : t.goal.label}</Text>
+          <Text variant="title">{describeGoal(goal, t)}</Text>
           <Text color="textSecondary">
             {current === null
-              ? 'Ta première séance donnera ton point de départ.'
+              ? t.goal.noStart
               : start === null
-                ? `Fixé le ${shortDate(goal.startedAt)}`
+                ? t.goal.setOn(t.shortDate(goal.startedAt))
                 : reached
-                  ? `Tu partais de ${format(start)}.`
-                  : `Départ ${format(start)}, le ${shortDate(goal.startedAt)}`}
+                  ? t.goal.startedFrom(format(start))
+                  : t.goal.startedOn(format(start), t.shortDate(goal.startedAt))}
           </Text>
           {!reached && (
             <View style={styles.edit}>
               <Link href="/goal" asChild>
-                <Button kind="plain" title="Modifier l’objectif" />
+                <Button kind="plain" title={t.goal.edit} />
               </Link>
             </View>
           )}
@@ -65,7 +66,7 @@ export function GoalHero({ goal, sessions }: { goal: Goal | null; sessions: Sess
       </View>
       {reached && (
         <Link href="/goal" asChild>
-          <Button title="Viser plus haut" />
+          <Button title={t.goal.aimHigher} />
         </Link>
       )}
     </>

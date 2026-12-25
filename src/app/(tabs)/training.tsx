@@ -15,7 +15,8 @@ import { Radius, Spacing, type Tone, Tones } from '@/constants/theme';
 import { describeGoal } from '@/domain/coaching/goal';
 import { adviseDrill } from '@/domain/coaching/plan';
 import { type SkillForms, skillForms } from '@/domain/coaching/steps';
-import { type Drill, DRILLS, type Skill, SKILL_LABELS, STEP_LABELS } from '@/domain/darts/drills';
+import { type Drill, DRILLS, type Skill } from '@/domain/darts/drills';
+import { useTexts } from '@/hooks/use-language';
 import { useQuery } from '@/hooks/use-query';
 import { ToneContext } from '@/hooks/use-theme';
 import { getGoal } from '@/storage/goal';
@@ -25,7 +26,7 @@ import { listSessions } from '@/storage/sessions';
 import { listSoloRuns } from '@/storage/solo-runs';
 
 const STARTS = [301, 501, 701];
-const SKILLS = (['doubles', 'triples', 'singles'] as const).map((value) => ({ value, label: SKILL_LABELS[value] }));
+const SKILLS = ['doubles', 'triples', 'singles'] as const;
 
 async function loadAdvice(db: SQLiteDatabase) {
   // Un objectif illisible ne doit pas empêcher de jouer : le conseil se passe de lui.
@@ -39,6 +40,7 @@ async function loadAdvice(db: SQLiteDatabase) {
 }
 
 export default function TrainingScreen() {
+  const t = useTexts();
   const db = useSQLiteContext();
   const { data: ongoing, reload } = useQuery(getOngoingMatch);
   const { data: runs = [] } = useQuery(listSoloRuns);
@@ -47,7 +49,7 @@ export default function TrainingScreen() {
   return (
     <Screen
       tone="red"
-      tabTitle="Jouer"
+      tabTitle={t.screens.play}
       hero={
         (ongoing || runs.length > 0) && (
           <>
@@ -60,11 +62,11 @@ export default function TrainingScreen() {
         <Appear>
           <Card>
             <View>
-              <Text variant="heading">Conseillé pour toi</Text>
+              <Text variant="heading">{t.play.advised}</Text>
               <Text variant="caption">
                 {advice.goal
-                  ? `Pour ton objectif : ${describeGoal(advice.goal)}`
-                  : `Pour progresser aux ${SKILL_LABELS[advice.drill.skill].toLowerCase()}`}
+                  ? t.play.forGoal(describeGoal(advice.goal, t))
+                  : t.play.forSkill(advice.drill.skill)}
               </Text>
             </View>
             <DrillRow drill={advice.drill} />
@@ -73,7 +75,7 @@ export default function TrainingScreen() {
       )}
       <Appear order={1}>
         <View style={styles.section}>
-          <Text variant="heading">Seul</Text>
+          <Text variant="heading">{t.play.alone}</Text>
           <View style={styles.tiles}>
             {STARTS.map((start) => (
               <Tile
@@ -84,34 +86,34 @@ export default function TrainingScreen() {
               />
             ))}
           </View>
-          <Text variant="caption">Descendre à zéro et finir sur un double.</Text>
+          <Text variant="caption">{t.play.aloneText}</Text>
         </View>
       </Appear>
       <Appear order={2}>
         <View style={styles.section}>
-          <Text variant="heading">À plusieurs</Text>
+          <Text variant="heading">{t.play.together}</Text>
           <View style={styles.tiles}>
             <Tile
               tone="green"
               title="Cricket"
-              subtitle="Fermer du 20 au 15, puis le bull"
+              subtitle={t.play.cricketText}
               href={{ pathname: '/match', params: { game: 'cricket' } }}
             />
             <Tile
               tone="sisal"
               title="X01"
-              subtitle="Arriver à zéro en premier"
+              subtitle={t.play.x01Text}
               href={{ pathname: '/match', params: { game: 'x01' } }}
             />
           </View>
-          <Text variant="caption">De 2 à 4 joueurs, chacun son tour sur ce téléphone.</Text>
+          <Text variant="caption">{t.play.togetherText}</Text>
         </View>
       </Appear>
       <Appear order={3}>
         <View style={styles.section}>
-          <Text variant="heading">Sans fléchettes</Text>
+          <Text variant="heading">{t.play.noDarts}</Text>
           <View style={styles.tiles}>
-            <Tile tone="red" title="Finitions" subtitle="Trouver le chemin jusqu’au double" href="/checkouts" />
+            <Tile tone="red" title={t.screens.checkouts} subtitle={t.play.checkoutsText} href="/checkouts" />
           </View>
         </View>
       </Appear>
@@ -126,12 +128,18 @@ export default function TrainingScreen() {
 
 /** Tous les exercices, une compétence à la fois. */
 function DrillsCard({ forms, first }: { forms: SkillForms; first: Skill }) {
+  const t = useTexts();
   const [skill, setSkill] = useState(first);
   return (
     <Card>
-      <Text variant="heading">Tous les exercices</Text>
-      <Segmented label="Compétence" options={SKILLS} value={skill} onChange={setSkill} />
-      <Text variant="caption">Ton palier : {STEP_LABELS[forms[skill].step].toLowerCase()}</Text>
+      <Text variant="heading">{t.play.allDrills}</Text>
+      <Segmented
+        label={t.play.skill}
+        options={SKILLS.map((value) => ({ value, label: t.skills[value] }))}
+        value={skill}
+        onChange={setSkill}
+      />
+      <Text variant="caption">{t.play.yourStep(forms[skill].step)}</Text>
       {DRILLS.filter((d) => d.skill === skill).map((drill) => (
         <DrillRow key={drill.id} drill={drill} />
       ))}
@@ -140,11 +148,13 @@ function DrillsCard({ forms, first }: { forms: SkillForms; first: Skill }) {
 }
 
 function DrillRow({ drill }: { drill: Drill }) {
+  const t = useTexts();
+  const { name, tagline } = t.drills[drill.id];
   return (
     <Row
       icon={<MiniBoard zone={drillZone(drill)} />}
-      title={drill.name}
-      subtitle={`${drill.tagline}, ${drill.minutes}\u00A0min`}
+      title={name}
+      subtitle={`${tagline}, ${t.minutes(drill.minutes).replace(' ', '\u00A0')}`}
       trailing={<StepPips step={drill.step} />}
       href={{ pathname: '/drill/[id]', params: { id: drill.id } }}
     />

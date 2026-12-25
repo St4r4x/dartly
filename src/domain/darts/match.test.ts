@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { type MatchSetup, playerLegs, playerNames, replayMatch as replay, x01PlayerStats, x01Rules } from './match';
+import { fr } from '../i18n/fr';
+import { type MatchSetup, playerLegs, areUnique, playerNames, replayMatch as replay, x01PlayerStats, x01Rules } from './match';
 import { type Dart, MISS } from './scoring';
 
 const T = (segment: number): Dart => ({ segment, multiplier: 3 });
@@ -82,8 +83,9 @@ describe('partie à plusieurs', () => {
 
 describe('prénoms', () => {
   it('complète les vides et refuse les doublons', () => {
-    expect(playerNames([' Léa ', '', 'Sam'])).toEqual(['Léa', 'Joueur 2', 'Sam']);
-    expect(playerNames(['Léa', 'léa '])).toBeNull();
-    expect(playerNames(['Joueur 2', ''])).toBeNull();
+    expect(playerNames([' Léa ', '', 'Sam'], fr)).toEqual(['Léa', 'Joueur 2', 'Sam']);
+    expect(areUnique(['Léa', 'Joueur 2', 'Sam'])).toBe(true);
+    expect(areUnique(playerNames(['Léa', 'léa '], fr))).toBe(false);
+    expect(areUnique(playerNames(['Joueur 2', ''], fr))).toBe(false);
   });
 });

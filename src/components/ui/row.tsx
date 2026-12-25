@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Board, Radius, Spacing } from '@/constants/theme';
+import { useTexts } from '@/hooks/use-language';
 import { useTheme } from '@/hooks/use-theme';
 
 import { Text } from './text';
@@ -28,11 +29,12 @@ type Props = {
 
 /** Ligne de liste, cliquable si `href` ou `onPress` est fourni. */
 export function Row({ title, subtitle, icon, value, trailing, done, href, onPress, expanded }: Props) {
+  const t = useTexts();
   const theme = useTheme();
   const content = (
     <>
       {(icon || done !== undefined) && (
-        <View accessibilityLabel={done === undefined ? undefined : done ? 'Fait' : 'À faire'}>
+        <View accessibilityLabel={done === undefined ? undefined : done ? t.done : t.toDo}>
           {icon ?? <View style={[styles.empty, { borderColor: theme.border }]} />}
           {done && (
             <View style={[styles.badge, icon ? styles.corner : styles.center, { borderColor: theme.surface }]}>

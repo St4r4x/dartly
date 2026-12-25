@@ -7,14 +7,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackupCard } from '@/components/backup-card';
 import { Button, Card, Text } from '@/components/ui';
 import { MAX_CONTENT_WIDTH, Spacing } from '@/constants/theme';
+import { useTexts } from '@/hooks/use-language';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Remplace une page qui n'a pas pu s'afficher. Le reste de l'app marche toujours. */
 export function ScreenError({ error, retry }: ErrorBoundaryProps) {
+  const { errors } = useTexts();
   return (
     <ErrorPage
-      title="Cette page ne s’affiche pas"
-      advice="Réessaie. Si ça continue, une donnée enregistrée est sans doute abîmée : restaure ta dernière sauvegarde."
+      title={errors.screen}
+      advice={errors.screenText}
       error={error}
       retry={retry}>
       <BackupCard restoreOnly onRestored={retry} />
@@ -24,11 +26,12 @@ export function ScreenError({ error, retry }: ErrorBoundaryProps) {
 
 /** Dernier recours, quand la base elle-même ne s'ouvre pas : la restauration n'est pas possible d'ici. */
 export function AppError({ error, retry }: ErrorBoundaryProps) {
+  const { errors } = useTexts();
   useEffect(() => SplashScreen.hide(), []);
   return (
     <ErrorPage
-      title="Dartly ne démarre pas"
-      advice="Réessaie. Si ça continue, réinstalle l’app, puis restaure ta dernière sauvegarde depuis « Mon profil »."
+      title={errors.app}
+      advice={errors.appText}
       error={error}
       retry={retry}
     />
@@ -42,6 +45,7 @@ function ErrorPage({
   retry,
   children,
 }: ErrorBoundaryProps & { title: string; advice: string; children?: ReactNode }) {
+  const t = useTexts();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -52,7 +56,7 @@ function ErrorPage({
         <Card tone="red" accessibilityRole="alert">
           <Text variant="title">{title}</Text>
           <Text>{advice}</Text>
-          <Button title="Réessayer" onPress={() => void retry()} />
+          <Button title={t.retry} onPress={() => void retry()} />
           <Text variant="caption">{error.message}</Text>
         </Card>
         {children}

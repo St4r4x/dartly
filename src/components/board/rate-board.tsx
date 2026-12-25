@@ -3,6 +3,7 @@ import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
 import { Fonts } from '@/constants/theme';
 import { BOARD_ORDER } from '@/domain/darts/scoring';
 import type { NumberStat } from '@/domain/darts/session-log';
+import { useTexts } from '@/hooks/use-language';
 import { useTheme } from '@/hooks/use-theme';
 
 import { sector } from './geometry';
@@ -13,6 +14,7 @@ const FAINTEST = 0.16;
 
 /** Cible teintée selon la réussite de chaque numéro. Les valeurs exactes sont dans la liste qui l'accompagne. */
 export function RateBoard({ stats, size }: { stats: readonly NumberStat[]; size: number }) {
+  const { progress } = useTexts();
   const theme = useTheme();
   const rates = new Map(stats.map((s) => [s.target.segment, s.hits / s.darts]));
   const best = Math.max(...rates.values());
@@ -31,7 +33,7 @@ export function RateBoard({ stats, size }: { stats: readonly NumberStat[]; size:
       viewBox="-200 -200 400 400"
       accessible
       accessibilityRole="image"
-      accessibilityLabel="Cible colorée selon ta réussite sur chaque numéro">
+      accessibilityLabel={progress.boardLabel}>
       {SECTORS.map((d, i) => (
         <Path key={i} d={d} {...tint(BOARD_ORDER[i])} />
       ))}

@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { generatePlan, isOutdated, keepStarted, type Plan, skipItem, weekStartOf } from '@/domain/coaching/plan';
 import { skillForms } from '@/domain/coaching/steps';
 
+import { isPoseDetectorAvailable } from '../../modules/pose-detector';
 import { getGoal } from './goal';
 import { getProfile } from './profile';
 import { listSessions } from './sessions';
@@ -48,6 +49,7 @@ async function newPlan(db: SQLiteDatabase): Promise<Plan> {
     sessionsPerWeek: profile.sessionsPerWeek,
     weekStart: weekStartOf(now),
     planId: now.getTime().toString(36),
+    canFilm: isPoseDetectorAvailable,
   });
 }
 

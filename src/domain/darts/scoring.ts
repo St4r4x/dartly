@@ -21,8 +21,8 @@ export function dartScore(dart: Dart): number {
   return dart.segment * dart.multiplier;
 }
 
+/** Notation d'une fléchette : « T20 », « D16 », « Bull ». Pour écrire aussi une fléchette ratée, voir `dart` dans `i18n`. */
 export function dartLabel({ segment, multiplier }: Dart): string {
-  if (segment === 0) return 'Raté';
   if (segment === 25) return multiplier === 2 ? 'Bull' : '25';
   return `${multiplier === 3 ? 'T' : multiplier === 2 ? 'D' : ''}${segment}`;
 }

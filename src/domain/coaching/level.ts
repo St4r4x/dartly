@@ -2,11 +2,7 @@ import type { Skill } from '../darts/drills';
 
 export type Level = 'beginner' | 'intermediate' | 'advanced';
 
-export const LEVEL_LABELS: Record<Level, string> = {
-  beginner: 'Débutant',
-  intermediate: 'Intermédiaire',
-  advanced: 'Confirmé',
-};
+export const LEVELS: readonly Level[] = ['beginner', 'intermediate', 'advanced'];
 
 /**
  * Réussite visée par niveau : celle d'un joueur à 30, 45 ou 60 de moyenne.

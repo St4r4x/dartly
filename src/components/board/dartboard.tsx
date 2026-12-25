@@ -5,6 +5,7 @@ import Svg, { Circle, Defs, Path, RadialGradient, Stop, Text as SvgText } from '
 import { Board, Fonts } from '@/constants/theme';
 import type { Drill } from '@/domain/darts/drills';
 import { BOARD_ORDER, type Dart, dartLabel } from '@/domain/darts/scoring';
+import { useTexts } from '@/hooks/use-language';
 
 import { FlyingDart } from './dart';
 import { BOARD_PATHS, landingPoint, R, zonePath } from './geometry';
@@ -23,6 +24,7 @@ type Props = {
 
 /** Cible de l'exercice. La zone visée bat en jaune, puis les fléchettes de la volée s'y plantent. */
 export function Dartboard({ target, counted, counts, size, landed }: Props) {
+  const t = useTexts();
   const still = useReducedMotion();
   const aimed = BOARD_ORDER.findIndex((n) => n === target.segment);
   const unit = size / (R.edge * 2);
@@ -32,7 +34,7 @@ export function Dartboard({ target, counted, counts, size, landed }: Props) {
       style={{ width: size, height: size }}
       accessible
       accessibilityRole="image"
-      accessibilityLabel={`Cible, zone visée : ${dartLabel(target)}`}>
+      accessibilityLabel={t.board(dartLabel(target))}>
       <Svg width={size} height={size} viewBox={VIEW_BOX}>
         <Defs>
           {/* Lumière venue d'en haut, comme sous le spot du pas de tir. */}

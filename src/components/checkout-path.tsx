@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Board, Spacing } from '@/constants/theme';
 import { type Dart, dartLabel } from '@/domain/darts/scoring';
+import { useTexts } from '@/hooks/use-language';
 import { useTheme } from '@/hooks/use-theme';
 
 import { zoneColors } from './board/geometry';
@@ -15,8 +16,9 @@ type Props = {
 
 /** Fléchettes à lancer pour finir, dans l'ordre. */
 export function CheckoutPath({ darts, answer }: Props) {
+  const { checkouts } = useTexts();
   const theme = useTheme();
-  const label = `${answer ? 'Ta réponse' : 'Pour finir'} : ${darts.map(dartLabel).join(', ')}`;
+  const label = checkouts.path(answer ? checkouts.yourAnswer : checkouts.toFinish, darts.map(dartLabel).join(', '));
   return (
     <View accessible accessibilityLabel={label} style={styles.path}>
       {darts.map((dart, i) => (

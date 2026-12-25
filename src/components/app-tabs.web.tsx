@@ -2,6 +2,7 @@ import { TabList, Tabs, TabSlot, TabTrigger, type TabTriggerSlotProps } from 'ex
 import { Pressable, StyleSheet } from 'react-native';
 
 import { Fonts, Spacing } from '@/constants/theme';
+import { useTexts } from '@/hooks/use-language';
 import { useTheme } from '@/hooks/use-theme';
 
 import { Text } from './ui';
@@ -9,21 +10,22 @@ import { Text } from './ui';
 /** Version simplifiée pour l'aperçu web : la barre native n'existe que sur iOS et Android. */
 export default function AppTabs() {
   const theme = useTheme();
+  const { screens } = useTexts();
   return (
     <Tabs style={styles.tabs}>
       <TabSlot style={styles.slot} />
       <TabList style={[styles.list, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <TabTrigger name="index" href="/" asChild>
-          <TabButton>Aujourd’hui</TabButton>
+          <TabButton>{screens.today}</TabButton>
         </TabTrigger>
         <TabTrigger name="training" href="/training" asChild>
-          <TabButton>Jouer</TabButton>
+          <TabButton>{screens.play}</TabButton>
         </TabTrigger>
         <TabTrigger name="throw" href="/throw" asChild>
-          <TabButton>Lancer</TabButton>
+          <TabButton>{screens.throw}</TabButton>
         </TabTrigger>
         <TabTrigger name="progress" href="/progress" asChild>
-          <TabButton>Progrès</TabButton>
+          <TabButton>{screens.progress}</TabButton>
         </TabTrigger>
       </TabList>
     </Tabs>

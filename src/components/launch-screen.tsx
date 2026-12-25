@@ -7,6 +7,7 @@ import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 
 import { FlyingDart } from '@/components/board/dart';
 import { Colors, Fonts } from '@/constants/theme';
+import { useTexts } from '@/hooks/use-language';
 
 /** Reprend le fond et la taille de l'écran natif (`app.json`), pour que le passage de l'un à l'autre ne se voie pas. */
 const BACKGROUND = Colors.dark.background;
@@ -24,6 +25,7 @@ const FADE_MS = 250;
  * Il s'efface quand l'animation est finie et que `ready` est vrai.
  */
 export function LaunchScreen({ ready, onDone }: { ready: boolean; onDone: () => void }) {
+  const { errors } = useTexts();
   const still = useReducedMotion();
   const [visible, setVisible] = useState(false);
   const [played, setPlayed] = useState(false);
@@ -46,7 +48,7 @@ export function LaunchScreen({ ready, onDone }: { ready: boolean; onDone: () => 
   return (
     <Animated.View
       accessible
-      accessibilityLabel="Dartly se charge"
+      accessibilityLabel={errors.loading}
       style={[styles.screen, { opacity: leaving ? 0 : 1 }]}>
       <StatusBar style="light" />
       <NavigationBar style="light" />

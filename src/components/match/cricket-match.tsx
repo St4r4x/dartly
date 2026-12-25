@@ -21,9 +21,10 @@ import {
   isClosed,
   isUseful,
 } from '@/domain/darts/cricket';
-import { legStarter, MAX_PLAYERS, playerLegs, replayMatch } from '@/domain/darts/match';
+import { displayNames, legStarter, MAX_PLAYERS, playerLegs, replayMatch } from '@/domain/darts/match';
 import { type Dart, dartLabel, isValidDart, MISS, type Multiplier } from '@/domain/darts/scoring';
-import { listNames, marksAverage, plural } from '@/domain/format';
+import type { Texts } from '@/domain/i18n';
+import { useTexts } from '@/hooks/use-language';
 import { useMatchDarts } from '@/hooks/use-match-darts';
 import { useSaveSession } from '@/hooks/use-save-session';
 import { useDuration } from '@/hooks/use-duration';
@@ -40,7 +41,9 @@ const MULTIPLIERS: Multiplier[] = [1, 2, 3];
 const DIGIT_WIDTH = 0.5;
 
 export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; onRematch: (starter: number) => void }) {
-  const { names, setup, cricket } = initial;
+  const t = useTexts();
+  const { setup, cricket } = initial;
+  const names = displayNames(initial.names, t);
   const { darts, play, undo } = useMatchDarts(initial);
   const { save, saving } = useSaveSession(null);
   const { callout, show } = useCallout();
@@ -65,8 +68,8 @@ export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; on
         winner={match.winner}
         nextStarter={nextStarter}
         results={stats.map((s, i) => ({
-          subtitle: plural(match.wins[i], 'manche') + (withPoints ? `, ${plural(s.points, 'point')}` : ''),
-          value: `${marksAverage(s.average)} par volée`,
+          subtitle: t.legs(match.wins[i]) + (withPoints ? `, ${t.points(s.points)}` : ''),
+          value: t.match.perVisit(t.marksAverage(s.average)),
         }))}
         saving={saving}
         onUndo={undo}
@@ -79,7 +82,7 @@ export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; on
   const throwOne = (dart: Dart) => {
     if (!tapCounts()) return;
     const after = replay([...darts, dart]);
-    const content = matchCallout(match, after, names, cricketCallout);
+    const content = matchCallout(match, after, names, cricketCallout, t);
     if (content) show(content);
     const closing = CRICKET_TARGETS.some(
       (_, i) => isClosed(after.players[match.turn], i) && !isClosed(match.players[match.turn], i),
@@ -105,7 +108,7 @@ export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; on
       hero={
         <>
           <Text style={styles.announce}>
-            {announce(match, names, (visit) => describeVisit(visit, names, cricket.scoring))}
+            {announce(match, names, (visit) => describeVisit(visit, names, cricket.scoring, t), t)}
           </Text>
           {/* Une volée compte toujours trois fléchettes, sauf celle qui gagne la manche. */}
           <VisitSlots darts={current} previous={legStarted ? darts.slice(-3) : undefined} />
@@ -147,21 +150,21 @@ export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; on
         </View>
       </View>
       <View style={styles.keyRow}>
-        <Key label="Raté ou autre" onPress={() => throwOne(MISS)} />
-        <Key label="Annuler" quiet disabled={darts.length === 0} onPress={undo} />
+        <Key label={t.pad.missOrOther} onPress={() => throwOne(MISS)} />
+        <Key label={t.undo} quiet disabled={darts.length === 0} onPress={undo} />
       </View>
     </Screen>
   );
 }
 
 /** « 4 touches, 20 points pour Léa et Sam ». Regroupe les joueurs qui reçoivent autant de points. */
-function describeVisit({ marks, points }: CricketVisit, names: string[], scoring: CricketScoring): string {
-  if (marks === 0) return 'rien';
+function describeVisit({ marks, points }: CricketVisit, names: string[], scoring: CricketScoring, t: Texts): string {
+  if (marks === 0) return t.match.nothing;
   const gifts = [...new Set(points)].filter((value) => value > 0).map((value) => {
-    const receivers = names.map((name, i) => (i === 0 ? 'toi' : name)).filter((_, i) => points[i] === value);
-    return plural(value, 'point') + (scoring === 'cut-throat' ? ` pour ${listNames(receivers)}` : '');
+    const receivers = names.map((name, i) => (i === 0 ? t.match.you : name)).filter((_, i) => points[i] === value);
+    return scoring === 'cut-throat' ? t.match.pointsFor(t.points(value), t.list(receivers)) : t.points(value);
   });
-  return [plural(marks, 'touche'), ...gifts].join(', ');
+  return [t.hits(marks), ...gifts].join(', ');
 }
 
 function PlayerColumn({
@@ -179,13 +182,14 @@ function PlayerColumn({
   /** null quand la partie se joue en une manche. */
   legs: { won: number; toWin: number } | null;
 }) {
+  const t = useTexts();
   const base = useTheme();
   const duration = useDuration();
   // Chaque case fait face à sa rangée de touches.
   const rowHeight = useKeyHeight();
   const theme = active ? Tones.green : base;
   const closed = CRICKET_TARGETS.filter((_, i) => isClosed(player, i)).length;
-  const summary = scoreSize !== null ? plural(player.points, 'point') : `${closed} sur ${CRICKET_TARGETS.length}`;
+  const summary = scoreSize !== null ? t.points(player.points) : t.outOf(closed, CRICKET_TARGETS.length);
 
   return (
     <ToneContext value={theme}>
@@ -201,7 +205,7 @@ function PlayerColumn({
         ]}>
         <View
           accessible
-          accessibilityLabel={`${name}, ${summary}${legs ? `, ${plural(legs.won, 'manche')}` : ''}`}
+          accessibilityLabel={`${name}, ${summary}${legs ? `, ${t.legs(legs.won)}` : ''}`}
           accessibilityState={{ selected: active }}
           style={styles.header}>
           {/* Colonne étroite : des points de suspension prendraient la place de deux lettres. */}
@@ -228,8 +232,8 @@ function PlayerColumn({
           <View
             key={segment}
             accessible
-            accessibilityLabel={`${name}, ${segment === 25 ? 'bull' : segment} : ${
-              isClosed(player, i) ? 'fermé' : plural(player.marks[i], 'touche')
+            accessibilityLabel={`${name}, ${segment === 25 ? 'bull' : segment}, ${
+              isClosed(player, i) ? t.match.closed : t.hits(player.marks[i])
             }`}
             style={[styles.cell, { height: rowHeight }]}>
             <Mark key={player.marks[i]} count={player.marks[i]} />

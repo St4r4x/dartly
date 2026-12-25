@@ -2,10 +2,12 @@ import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ThrowCoaching, ThrowCoachingRequest } from '../../src/domain/coaching/contract';
+import { TEXTS } from '../../src/domain/i18n';
 import { createApp } from './app';
 import { createCoach, NoCoachingError } from './coach';
 
 const request: ThrowCoachingRequest = {
+  language: 'fr',
   hand: 'right',
   level: 'intermediate',
   throwCount: 3,
@@ -98,7 +100,18 @@ describe('createCoach', () => {
     expect(await coach(request)).toEqual(coaching);
     const body = JSON.parse(String(fetch.mock.calls[0][1]?.body));
     expect(body.output_config.format.type).toBe('json_schema');
-    expect(JSON.parse(body.messages[0].content)).toEqual(request);
+    const { language, ...measures } = request;
+    expect(JSON.parse(body.messages[0].content)).toEqual(measures);
+    expect(body.system).toContain('en français');
+    expect(body.system).toContain(TEXTS[language].drills['t20-series'].name);
+  });
+
+  it('répond dans la langue du joueur', async () => {
+    const { fetch, coach } = reply('end_turn', JSON.stringify(coaching));
+    await coach({ ...request, language: 'en' });
+    const { system } = JSON.parse(String(fetch.mock.calls[0][1]?.body));
+    expect(system).toContain('en anglais');
+    expect(system).toContain(TEXTS.en.drills['t20-series'].name);
   });
 
   it('signale un refus', async () => {

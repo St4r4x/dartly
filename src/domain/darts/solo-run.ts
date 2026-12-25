@@ -1,3 +1,4 @@
+import type { Texts } from '../i18n';
 import { drillProgress, getDrill } from './drills';
 import type { Dart } from './scoring';
 import { replayX01 } from './x01';
@@ -25,7 +26,7 @@ export type SoloRunInfo = {
 };
 
 /** Résumé pour proposer la reprise. null si l'exercice n'existe plus. */
-export function describeSoloRun({ id, entries }: SoloRun): SoloRunInfo | null {
+export function describeSoloRun({ id, entries }: SoloRun, t: Texts): SoloRunInfo | null {
   const [kind, ...rest] = id.split('-');
   const name = rest.join('-');
   if (kind === 'x01') {
@@ -35,7 +36,7 @@ export function describeSoloRun({ id, entries }: SoloRun): SoloRunInfo | null {
       game: { kind: 'x01', start },
       title: String(start),
       value: String(remaining),
-      caption: `à marquer, après ${entries.length} ${entries.length > 1 ? 'fléchettes' : 'fléchette'}`,
+      caption: t.solo.left(entries.length),
       finished,
     };
   }
@@ -43,9 +44,9 @@ export function describeSoloRun({ id, entries }: SoloRun): SoloRunInfo | null {
   if (!drill) return null;
   return {
     game: { kind: 'drill', drillId: drill.id },
-    title: drill.name,
+    title: t.drills[drill.id].name,
     value: `${entries.length}/${drill.targets.length}`,
-    caption: entries.length > 1 ? 'volées notées' : 'volée notée',
+    caption: t.solo.volleys(entries.length),
     finished: drillProgress(drill, entries as readonly number[]).done,
   };
 }

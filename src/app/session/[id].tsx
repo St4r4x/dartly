@@ -7,17 +7,19 @@ import { describeSession } from '@/components/describe-session';
 import { Button, Card, Key, Row, Screen, StatRow, Text, Touch } from '@/components/ui';
 import { Board, Fonts, Spacing } from '@/constants/theme';
 import { DARTS_PER_TARGET, type Drill, getDrill, targetLabel } from '@/domain/darts/drills';
-import { type Dart, dartLabel } from '@/domain/darts/scoring';
+import type { Dart } from '@/domain/darts/scoring';
 import { correctVolley, type SessionLog } from '@/domain/darts/session-log';
 import type { MatchResult, Session } from '@/domain/darts/sessions';
 import { replayX01 } from '@/domain/darts/x01';
-import { dateTime, decimal, marksAverage, percent, plural } from '@/domain/format';
+import type { Texts } from '@/domain/i18n';
+import { useTexts } from '@/hooks/use-language';
 import { useQuery } from '@/hooks/use-query';
 import { useTheme } from '@/hooks/use-theme';
 import { correctDrillSession, deleteSession, getSession } from '@/storage/sessions';
 
 /** Une partie ou un exercice de l'historique : son détail, ses corrections, sa suppression. */
 export default function SessionScreen() {
+  const t = useTexts();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const db = useSQLiteContext();
   const router = useRouter();
@@ -26,7 +28,7 @@ export default function SessionScreen() {
   if (data === null) {
     return (
       <Screen tone="black">
-        <Text>Cette session n’existe plus.</Text>
+        <Text>{t.session.unknown}</Text>
       </Screen>
     );
   }
@@ -35,16 +37,16 @@ export default function SessionScreen() {
   const isDrill = session.kind === 'drill';
   return (
     <>
-      <Stack.Screen options={{ title: isDrill ? 'Exercice' : 'Partie' }} />
+      <Stack.Screen options={{ title: isDrill ? t.drill : t.screens.game }} />
       <Screen
         tone="black"
         hero={
           <>
             <View>
-              <Text variant="title">{describeSession(session).title}</Text>
-              <Text color="textSecondary">{dateTime(session.finishedAt)}</Text>
+              <Text variant="title">{describeSession(session, t).title}</Text>
+              <Text color="textSecondary">{t.dateTime(session.finishedAt)}</Text>
             </View>
-            <StatRow stats={sessionStats(session)} />
+            <StatRow stats={sessionStats(session, t)} />
           </>
         }>
         <Detail
@@ -53,7 +55,7 @@ export default function SessionScreen() {
           onCorrect={(hits, progress) => correctDrillSession(db, id, hits, progress).then(reload)}
         />
         <DeleteButton
-          what={isDrill ? 'cet exercice' : 'cette partie'}
+          isDrill={isDrill}
           onDelete={() => deleteSession(db, id).then(() => router.back())}
         />
       </Screen>
@@ -61,35 +63,36 @@ export default function SessionScreen() {
   );
 }
 
-function sessionStats(session: Session): { label: string; value: string }[] {
+function sessionStats(session: Session, t: Texts): { label: string; value: string }[] {
   if (session.kind === 'drill') {
     return [
-      ...(session.points === null ? [] : [{ label: 'Points', value: String(session.points) }]),
-      { label: 'Réussite', value: percent(session.hits / session.darts) },
-      { label: 'Touchées', value: `${session.hits}/${session.darts}` },
+      ...(session.points === null ? [] : [{ label: t.pointsLabel, value: String(session.points) }]),
+      { label: t.hitRate, value: t.percent(session.hits / session.darts) },
+      { label: t.hitsLabel, value: `${session.hits}/${session.darts}` },
     ];
   }
   if (session.kind === 'cricket') {
     return [
-      { label: 'Touches par volée', value: decimal(session.average) },
-      { label: 'Fléchettes', value: String(session.darts) },
+      { label: t.session.marksPerVisit, value: t.decimal(session.average) },
+      { label: t.dartsLabel, value: String(session.darts) },
     ];
   }
   return [
-    { label: 'Moyenne', value: decimal(session.average) },
-    { label: 'Fléchettes', value: String(session.darts) },
-    { label: 'Essais au double', value: String(session.checkoutAttempts) },
+    { label: t.averageLabel, value: t.decimal(session.average) },
+    { label: t.dartsLabel, value: String(session.darts) },
+    { label: t.session.doubleAttempts, value: String(session.checkoutAttempts) },
   ];
 }
 
 type OnCorrect = (hits: number[], progress: NonNullable<ReturnType<typeof correctVolley>>['progress']) => Promise<void>;
 
 function Detail({ session, log, onCorrect }: { session: Session; log: SessionLog | null; onCorrect: OnCorrect }) {
+  const t = useTexts();
   if (session.kind !== 'drill' && session.match) {
     return <Players match={session.match} isCricket={session.kind === 'cricket'} />;
   }
   if (!log) {
-    return <Text color="textSecondary">Le détail volée par volée n’était pas encore enregistré à cette date.</Text>;
+    return <Text color="textSecondary">{t.session.noLog}</Text>;
   }
   if (session.kind === 'x01') return <Visits start={session.start} darts={log as readonly Dart[]} />;
   const drill = session.kind === 'drill' && getDrill(session.drillId);
@@ -97,15 +100,16 @@ function Detail({ session, log, onCorrect }: { session: Session; log: SessionLog
 }
 
 function Players({ match, isCricket }: { match: MatchResult; isCricket: boolean }) {
+  const t = useTexts();
   return (
     <Card>
-      <Text variant="heading">Joueurs</Text>
-      {match.players.map((p) => (
+      <Text variant="heading">{t.session.players}</Text>
+      {match.players.map((p, i) => (
         <Row
           key={p.name}
-          title={p.name}
-          subtitle={plural(p.legs, 'manche gagnée', 'manches gagnées')}
-          value={isCricket ? marksAverage(p.average) : `Moy. ${decimal(p.average)}`}
+          title={i === 0 ? t.match.me : p.name}
+          subtitle={t.session.legsWon(p.legs)}
+          value={isCricket ? t.marksAverage(p.average) : t.match.shortAverage(p.average)}
         />
       ))}
     </Card>
@@ -113,17 +117,18 @@ function Players({ match, isCricket }: { match: MatchResult; isCricket: boolean 
 }
 
 function Visits({ start, darts }: { start: number; darts: readonly Dart[] }) {
+  const t = useTexts();
   const { visits } = replayX01(start, darts);
   return (
     <Card>
-      <Text variant="heading">Volée par volée</Text>
+      <Text variant="heading">{t.session.visits}</Text>
       {visits.map((visit, i) => (
         <View key={i} accessible style={styles.visit}>
           <Text variant="caption" style={styles.rank}>
             {i + 1}
           </Text>
-          <Text style={styles.darts}>{visit.darts.map(dartLabel).join('  ')}</Text>
-          <Text variant="caption">{visit.bust ? 'annulée' : `+${visit.scored}`}</Text>
+          <Text style={styles.darts}>{visit.darts.map(t.dart).join('  ')}</Text>
+          <Text variant="caption">{visit.bust ? t.session.busted : `+${visit.scored}`}</Text>
           <Text style={styles.remaining}>{visit.remainingAfter}</Text>
         </View>
       ))}
@@ -132,6 +137,7 @@ function Visits({ start, darts }: { start: number; darts: readonly Dart[] }) {
 }
 
 function Volleys({ drill, hits, onCorrect }: { drill: Drill; hits: readonly number[]; onCorrect: OnCorrect }) {
+  const t = useTexts();
   const theme = useTheme();
   const [open, setOpen] = useState<number | null>(null);
   const [refused, setRefused] = useState(false);
@@ -147,8 +153,8 @@ function Volleys({ drill, hits, onCorrect }: { drill: Drill; hits: readonly numb
   return (
     <Card>
       <View>
-        <Text variant="heading">Volée par volée</Text>
-        <Text variant="caption">Une erreur de saisie ? Touche la volée pour la corriger.</Text>
+        <Text variant="heading">{t.session.visits}</Text>
+        <Text variant="caption">{t.session.fix}</Text>
       </View>
       <View>
         {hits.map((h, i) => (
@@ -156,7 +162,7 @@ function Volleys({ drill, hits, onCorrect }: { drill: Drill; hits: readonly numb
             <Touch
               accessibilityRole="button"
               accessibilityState={{ expanded: open === i }}
-              accessibilityLabel={`Volée ${i + 1}, ${targetLabel(drill.targets[i])}, ${plural(h, 'touche')}`}
+              accessibilityLabel={t.session.volley(i + 1, targetLabel(drill.targets[i]), t.hits(h))}
               pressedScale={0.98}
               onPress={() => {
                 setRefused(false);
@@ -188,7 +194,7 @@ function Volleys({ drill, hits, onCorrect }: { drill: Drill; hits: readonly numb
                     <Key
                       key={n}
                       label={String(n)}
-                      accessibilityLabel={plural(n, 'touche')}
+                      accessibilityLabel={t.hits(n)}
                       colors={n === h ? { fill: Board.yellow, ink: Board.black } : undefined}
                       onPress={() => correct(i, n)}
                     />
@@ -196,7 +202,7 @@ function Volleys({ drill, hits, onCorrect }: { drill: Drill; hits: readonly numb
                 </View>
                 {refused && (
                   <Text color="danger" accessibilityLiveRegion="polite">
-                    Impossible : avec ce résultat, le Bob’s 27 ne se serait pas arrêté à cette volée-là.
+                    {t.session.refused}
                   </Text>
                 )}
               </View>
@@ -208,14 +214,15 @@ function Volleys({ drill, hits, onCorrect }: { drill: Drill; hits: readonly numb
   );
 }
 
-function DeleteButton({ what, onDelete }: { what: string; onDelete: () => void }) {
+function DeleteButton({ isDrill, onDelete }: { isDrill: boolean; onDelete: () => void }) {
+  const { session: texts } = useTexts();
   const [confirming, setConfirming] = useState(false);
-  if (!confirming) return <Button kind="plain" title={`Supprimer ${what}`} onPress={() => setConfirming(true)} />;
+  if (!confirming) return <Button kind="plain" title={texts.remove(isDrill)} onPress={() => setConfirming(true)} />;
   return (
     <Card>
-      <Text>Le résultat ne comptera plus dans tes progrès, ton objectif et ton programme. C’est définitif.</Text>
-      <Button title={`Garder ${what}`} onPress={() => setConfirming(false)} />
-      <Button kind="plain" title="Supprimer quand même" onPress={onDelete} />
+      <Text>{texts.removeText}</Text>
+      <Button title={texts.keep(isDrill)} onPress={() => setConfirming(false)} />
+      <Button kind="plain" title={texts.removeAnyway} onPress={onDelete} />
     </Card>
   );
 }

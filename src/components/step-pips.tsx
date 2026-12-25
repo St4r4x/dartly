@@ -1,11 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
-import { type Step, STEP_LABELS } from '@/domain/darts/drills';
+import type { Step } from '@/domain/darts/drills';
+import { useTexts } from '@/hooks/use-language';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Palier d'un exercice : une à trois barres, et son nom. */
 export function StepPips({ step }: { step: Step }) {
+  const { steps } = useTexts();
   const theme = useTheme();
   return (
     <View style={styles.column}>
@@ -14,7 +16,7 @@ export function StepPips({ step }: { step: Step }) {
           <View key={n} style={[styles.pip, { height: 6 + n * 4, backgroundColor: n <= step ? theme.text : theme.border }]} />
         ))}
       </View>
-      <Text variant="caption">{STEP_LABELS[step]}</Text>
+      <Text variant="caption">{steps[step]}</Text>
     </View>
   );
 }

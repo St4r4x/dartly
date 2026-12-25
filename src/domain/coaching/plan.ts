@@ -1,6 +1,6 @@
-import { type Drill, DRILLS, getDrill, type Skill, SKILL_LABELS, type Step, STEP_LABELS } from '../darts/drills';
-import { percent } from '../format';
+import { type Drill, DRILLS, getDrill, type Skill, type Step } from '../darts/drills';
 import type { Session } from '../darts/sessions';
+import type { Texts } from '../i18n';
 import type { Goal } from './goal';
 import type { Level } from './level';
 import { type SkillForms, STEP_RATES } from './steps';
@@ -9,19 +9,26 @@ export type PlanItem = {
   id: string;
   kind: 'drill' | 'x01' | 'throw';
   drillId?: string;
-  title: string;
   minutes: number;
   /** Le joueur a choisi de ne pas le faire. */
   skipped?: boolean;
 };
 
-export type PlanSession = { id: string; title: string; focus: Skill; items: PlanItem[] };
+export type PlanSession = { id: string; focus: Skill; items: PlanItem[] };
 
+/** Pourquoi une semaine est construite ainsi, et le palier de la compétence mise en avant. */
+export type PlanReason = { skill: Skill; step: Step } & (
+  | { kind: 'goal' | 'average' }
+  | { kind: 'unknown'; missing: Skill[] }
+  | { kind: 'reached' | 'weakest'; rate: number; target: number }
+);
+
+/** Aucun texte n'est enregistré : il s'écrit à l'affichage, dans la langue du moment. */
 export type Plan = {
   /** Lundi de la semaine, au format AAAA-MM-JJ (heure locale). */
   weekStart: string;
-  /** Pourquoi cette semaine est construite ainsi. */
-  rationale: string;
+  /** Absent des programmes d'avant la version anglaise. */
+  reason?: PlanReason;
   sessions: PlanSession[];
   /** Paliers au moment de construire la semaine. Absents des programmes d'avant les paliers. */
   steps?: Record<Skill, Step>;
@@ -58,9 +65,9 @@ const stepsOf = (forms: SkillForms): Record<Skill, Step> => ({
   triples: forms.triples.step,
 });
 
-/** Vrai si le joueur a changé de palier depuis la construction de la semaine. */
+/** Vrai si le joueur a changé de palier depuis la construction de la semaine, ou si elle date d'une ancienne version. */
 export function isOutdated(plan: Plan, forms: SkillForms): boolean {
-  return SKILLS.some((skill) => plan.steps?.[skill] !== forms[skill].step);
+  return !plan.reason || SKILLS.some((skill) => plan.steps?.[skill] !== forms[skill].step);
 }
 
 /**
@@ -99,6 +106,7 @@ export function generatePlan({
   sessionsPerWeek,
   weekStart,
   planId,
+  canFilm,
 }: {
   forms: SkillForms;
   goal?: Goal | null;
@@ -107,6 +115,8 @@ export function generatePlan({
   weekStart: string;
   /** Préfixe des identifiants. Il doit changer si la semaine est refaite, pour repartir de zéro. */
   planId: string;
+  /** Faux là où l'analyse vidéo n'existe pas, comme dans un navigateur. */
+  canFilm: boolean;
 }): Plan {
   const weaknesses = rankWeaknesses(forms, level);
   const main = mainSkill(forms, goal, level);
@@ -126,18 +136,17 @@ export function generatePlan({
     const items: Omit<PlanItem, 'id'>[] = [];
     const addDrill = (drillId: string) => {
       const drill = getDrill(drillId)!;
-      items.push({ kind: 'drill', drillId, title: drill.name, minutes: drill.minutes });
+      items.push({ kind: 'drill', drillId, minutes: drill.minutes });
     };
 
     if (focus !== 'singles') addDrill(forms.singles.step === 1 ? 'half-clock' : 'clock');
     addDrill(nextDrill(focus).id);
     if (focus === 'singles') addDrill(nextDrill(second === 'singles' ? main : second).id);
-    if (i === 0) items.push({ kind: 'throw', title: 'Filmer 3 lancers', minutes: 5 });
-    items.push({ kind: 'x01', title: 'Une partie de 501', minutes: 10 });
+    if (i === 0 && canFilm) items.push({ kind: 'throw', minutes: 5 });
+    items.push({ kind: 'x01', minutes: 10 });
 
     return {
       id,
-      title: `Séance ${i + 1}`,
       focus,
       items: items.map((item, n) => ({ ...item, id: `${id}-${n + 1}` })),
     };
@@ -145,38 +154,51 @@ export function generatePlan({
 
   return {
     weekStart,
-    rationale: `${goal ? goalRationale(goal) : rationale(forms, main)} ${stepText(main, forms[main].step)}`,
+    reason: reasonFor(forms, goal, main),
     sessions,
     steps: stepsOf(forms),
   };
 }
 
-function goalRationale(goal: Goal): string {
-  const names = SKILL_LABELS[goalSkill(goal)].toLowerCase();
-  const why = goal.metric === 'average' ? ', ce qui fait le plus monter ta moyenne' : '';
-  return `Tes séances travaillent d’abord les ${names}${why}.`;
+function reasonFor(forms: SkillForms, goal: Goal | null, skill: Skill): PlanReason {
+  const { step, rate, target } = forms[skill];
+  if (goal) return { kind: goal.metric === 'average' ? 'average' : 'goal', skill, step };
+  const missing = SKILLS.filter((s) => forms[s].rate === null);
+  if (missing.length > 0) return { kind: 'unknown', skill, step, missing };
+  return { kind: rate! >= target ? 'reached' : 'weakest', skill, step, rate: rate!, target };
 }
 
-function rationale(forms: SkillForms, weakest: Skill): string {
-  const unknown = SKILLS.filter((s) => forms[s].rate === null);
-  if (unknown.length > 0) {
-    const names = unknown.map((s) => SKILL_LABELS[s].toLowerCase()).join(', ');
-    return `Semaine de repérage : il me manque encore des mesures (${names}).`;
+/** « Priorité aux doubles : 7 % de réussite pour 14 % visés. Doubles, palier moyen : à 12 %, tu passes au suivant. » */
+export function describeReason(reason: PlanReason, t: Texts): string {
+  return `${whyText(reason, t)} ${stepText(reason, t)}`;
+}
+
+function whyText(reason: PlanReason, t: Texts): string {
+  const texts = t.plan.reason;
+  switch (reason.kind) {
+    case 'goal':
+    case 'average':
+      return texts[reason.kind](reason.skill);
+    case 'unknown':
+      return texts.unknown(reason.missing);
+    case 'reached':
+    case 'weakest':
+      return texts[reason.kind](reason.skill, reason.rate, reason.target);
   }
-  const { rate, target } = forms[weakest];
-  const name = SKILL_LABELS[weakest];
-  return rate! >= target
-    ? `Tous tes objectifs sont atteints. ${name} reste la plus petite marge : ${percent(rate!)} pour ${percent(target)} visés.`
-    : `Priorité aux ${name.toLowerCase()} : ${percent(rate!)} de réussite pour ${percent(target)} visés.`;
 }
 
-/** « Doubles, palier moyen : à 12 % de réussite, tu passes au suivant. » */
-function stepText(skill: Skill, step: Step): string {
-  const label = `${SKILL_LABELS[skill]}, palier ${STEP_LABELS[step].toLowerCase()}`;
+function stepText({ skill, step }: PlanReason, t: Texts): string {
   const { pass, hard } = STEP_RATES[skill];
-  if (!DRILLS.some((d) => d.skill === skill && d.step > step)) return `${label}.`;
-  const rate = step === 1 ? `${percent(pass)} de réussite aux exercices faciles` : `${percent(hard)} de réussite`;
-  return `${label} : à ${rate}, tu passes au suivant.`;
+  const isLast = !DRILLS.some((d) => d.skill === skill && d.step > step);
+  return `${t.plan.step(skill, step)}${isLast ? '' : t.plan.nextStep(step === 1 ? pass : hard, step === 1)}.`;
+}
+
+/** Nom d'un élément. Un exercice retiré de l'app garde un nom générique. */
+export function itemTitle(item: PlanItem, t: Texts): string {
+  if (item.kind === 'x01') return t.plan.game;
+  if (item.kind === 'throw') return t.plan.film;
+  const drill = getDrill(item.drillId!);
+  return drill ? t.drills[drill.id].name : t.drill;
 }
 
 /** Vrai si l'élément n'est plus à faire : joué ou passé. */
@@ -192,7 +214,7 @@ export function keepStarted(plan: Plan, fresh: Plan, doneItemIds: ReadonlySet<st
   const others = fresh.sessions.map((session, at) => ({ session, at })).filter((s) => !kept.some((k) => k.at === s.at));
   const missing = Math.max(0, fresh.sessions.length - kept.length);
   const sessions = [...kept, ...others.slice(0, missing)].sort((a, b) => a.at - b.at);
-  return { ...fresh, sessions: sessions.map(({ session }, i) => ({ ...session, title: `Séance ${i + 1}` })) };
+  return { ...fresh, sessions: sessions.map(({ session }) => session) };
 }
 
 /** Marque un élément comme passé : la séance peut continuer sans lui. */

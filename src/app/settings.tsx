@@ -1,22 +1,19 @@
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState } from 'react';
-import { Alert } from 'react-native';
 
 import { BackupCard } from '@/components/backup-card';
 import { Button, Card, Screen, Segmented, Text } from '@/components/ui';
-import { type Level, LEVEL_LABELS, TARGET_RATES } from '@/domain/coaching/level';
-import { percent } from '@/domain/format';
+import { LEVELS, TARGET_RATES } from '@/domain/coaching/level';
+import { LANGUAGES } from '@/domain/i18n';
+import { useLanguage, useTexts } from '@/hooks/use-language';
 import { useQuery } from '@/hooks/use-query';
+import { notify } from '@/services/notify';
 import { VERSION } from '@/services/release';
 import { refreshCurrentPlan } from '@/storage/plans';
 import { getProfile, type Profile, saveProfile } from '@/storage/profile';
 
-const HANDS = [
-  { value: 'right', label: 'Droite' },
-  { value: 'left', label: 'Gauche' },
-] as const;
-const LEVELS = (Object.keys(LEVEL_LABELS) as Level[]).map((value) => ({ value, label: LEVEL_LABELS[value] }));
+const HANDS = ['right', 'left'] as const;
 const PER_WEEK = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: String(n) }));
 
 export default function SettingsScreen() {
@@ -26,6 +23,8 @@ export default function SettingsScreen() {
 
 /** `saved` est faux à la première visite : un bouton valide alors les réglages proposés. */
 function ProfileForm({ initial, saved }: { initial: Profile; saved: boolean }) {
+  const t = useTexts();
+  const { language, choose, reload } = useLanguage();
   const db = useSQLiteContext();
   const router = useRouter();
   const [profile, setProfile] = useState(initial);
@@ -46,7 +45,7 @@ function ProfileForm({ initial, saved }: { initial: Profile; saved: boolean }) {
         () => true,
         (error) => {
           console.error('Saving the profile failed', error);
-          Alert.alert('Enregistrement impossible', 'Ce réglage n’est pas gardé. Réessaie.');
+          notify(t.notSaved, t.profile.notSaved);
           return false;
         },
       );
@@ -56,42 +55,55 @@ function ProfileForm({ initial, saved }: { initial: Profile; saved: boolean }) {
   return (
     <>
       <Card>
-        <Text variant="heading">Main qui lance</Text>
+        <Text variant="heading">{t.profile.hand}</Text>
         <Segmented
-          label="Main qui lance"
-          options={HANDS}
+          label={t.profile.hand}
+          options={HANDS.map((value) => ({ value, label: t.profile.hands[value] }))}
           value={profile.hand}
           onChange={(hand) => save({ ...profile, hand })}
         />
       </Card>
       <Card>
-        <Text variant="heading">Niveau</Text>
+        <Text variant="heading">{t.profile.level}</Text>
         <Segmented
-          label="Niveau"
-          options={LEVELS}
+          label={t.profile.level}
+          options={LEVELS.map((value) => ({ value, label: t.levels[value] }))}
           value={profile.level}
           onChange={(level) => save({ ...profile, level })}
         />
         <Text variant="caption">
-          Repères de ce niveau : {percent(targets.singles)} aux simples, {percent(targets.doubles)} aux doubles,{' '}
-          {percent(targets.triples)} aux triples. Ton niveau fixe la difficulté de départ, puis elle suit tes résultats.
+          {t.profile.levelText(targets.singles, targets.doubles, targets.triples)}
         </Text>
       </Card>
       <Card>
-        <Text variant="heading">Séances par semaine</Text>
+        <Text variant="heading">{t.profile.perWeek}</Text>
         <Segmented
-          label="Séances par semaine"
+          label={t.profile.perWeek}
           options={PER_WEEK}
           value={profile.sessionsPerWeek}
           onChange={(sessionsPerWeek) => save({ ...profile, sessionsPerWeek })}
         />
       </Card>
+      <Card>
+        <Text variant="heading">{t.profile.language}</Text>
+        <Segmented
+          label={t.profile.language}
+          options={LANGUAGES}
+          value={language}
+          onChange={(value) =>
+            choose(value).catch((error) => {
+              console.error('Saving the language failed', error);
+              notify(t.notSaved, t.profile.notSaved);
+            })
+          }
+        />
+      </Card>
       {firstVisit ? (
-        <Button title="C’est bon" onPress={() => save(profile).then((ok) => ok && router.back())} />
+        <Button title={t.profile.ok} onPress={() => save(profile).then((ok) => ok && router.back())} />
       ) : (
-        <Text variant="caption">Chaque réglage est gardé tout de suite.</Text>
+        <Text variant="caption">{t.profile.autoSaved}</Text>
       )}
-      <BackupCard onRestored={router.back} />
+      <BackupCard onRestored={() => reload().then(() => router.back())} />
       <Text variant="caption">Dartly {VERSION}</Text>
     </>
   );

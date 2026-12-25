@@ -8,13 +8,6 @@ export const isCoachConfigured = Boolean(BASE_URL && TOKEN);
 
 export type CoachFailure = 'unreachable' | 'rate-limited' | 'unauthorized' | 'unavailable';
 
-export const COACH_FAILURE_TEXT: Record<CoachFailure, string> = {
-  unreachable: 'Le serveur ne répond pas. Vérifie ta connexion, puis réessaie.',
-  'rate-limited': 'Trop de demandes en ce moment. Réessaie dans une heure.',
-  unauthorized: 'Le serveur refuse le jeton de l’app. Vérifie EXPO_PUBLIC_COACH_TOKEN.',
-  unavailable: 'Le coach IA n’a pas pu répondre. Réessaie dans un instant.',
-};
-
 export class CoachError extends Error {
   constructor(readonly reason: CoachFailure) {
     super(reason);

@@ -1,24 +1,16 @@
-import { listNames } from '../format';
+import type { Texts } from '../i18n';
 import { BOARD_ORDER, type Dart, type Multiplier, dartLabel } from './scoring';
 
 export type Skill = 'singles' | 'doubles' | 'triples';
 
-export const SKILL_LABELS: Record<Skill, string> = {
-  singles: 'Simples',
-  doubles: 'Doubles',
-  triples: 'Triples',
-};
-
 /** Palier de difficulté d'un exercice. */
 export type Step = 1 | 2 | 3;
 
-export const STEP_LABELS: Record<Step, string> = { 1: 'Facile', 2: 'Moyen', 3: 'Difficile' };
+/** Le nom et les consignes sont dans `i18n`. */
+export type DrillId = keyof Texts['drills'];
 
 export type Drill = {
-  id: string;
-  name: string;
-  tagline: string;
-  howTo: string;
+  id: DrillId;
   skill: Skill;
   step: Step;
   targets: Dart[];
@@ -43,9 +35,6 @@ const BULL: Dart = { segment: 25, multiplier: 2 };
 export const DRILLS: readonly Drill[] = [
   {
     id: 'around-20',
-    name: 'Autour du 20',
-    tagline: 'Le 20 et ses deux voisins',
-    howTo: 'Huit volées en visant le 20. Le 5 et le 1, juste à côté, comptent aussi. Cherche à grouper tes trois fléchettes.',
     skill: 'singles',
     step: 1,
     targets: repeat({ segment: 20, multiplier: 1 }, 8),
@@ -55,9 +44,6 @@ export const DRILLS: readonly Drill[] = [
   },
   {
     id: 'half-clock',
-    name: 'Petite horloge',
-    tagline: 'Dix numéros, voisins compris',
-    howTo: 'Le tour de la cible, un numéro sur deux. Les deux voisins comptent aussi. Idéal pour s’échauffer.',
     skill: 'singles',
     step: 1,
     targets: all(BOARD_ORDER.filter((_, i) => i % 2 === 0), 1),
@@ -67,10 +53,6 @@ export const DRILLS: readonly Drill[] = [
   },
   {
     id: 's20-series',
-    name: 'Série au 20',
-    tagline: '10 volées sur le même numéro',
-    howTo:
-      'Dix volées sur le 20. Tout le numéro compte. Trois fléchettes dans le 20 valent déjà 60 points : c’est la base d’une bonne moyenne.',
     skill: 'singles',
     step: 2,
     targets: repeat({ segment: 20, multiplier: 1 }, 10),
@@ -80,10 +62,6 @@ export const DRILLS: readonly Drill[] = [
   },
   {
     id: 'clock',
-    name: 'Tour de l’horloge',
-    tagline: 'Tous les numéros, de 1 à 20',
-    howTo:
-      'Trois fléchettes par numéro. Tout le numéro compte : simple, double ou triple. Idéal pour s’échauffer.',
     skill: 'singles',
     step: 2,
     targets: all(ONE_TO_TWENTY, 1),
@@ -93,10 +71,6 @@ export const DRILLS: readonly Drill[] = [
   },
   {
     id: 'near-doubles',
-    name: 'Approche des doubles',
-    tagline: 'Tout le numéro compte',
-    howTo:
-      'Deux volées sur chacun des quatre doubles les plus utiles pour finir une partie. Vise bien le double, mais tout le numéro compte.',
     skill: 'doubles',
     step: 1,
     targets: [20, 16, 10, 8].flatMap((n) => repeat({ segment: n, multiplier: 2 }, 2)),
@@ -106,9 +80,6 @@ export const DRILLS: readonly Drill[] = [
   },
   {
     id: 'finishing-doubles',
-    name: 'Doubles de sortie',
-    tagline: 'D20, D16, D10, D8',
-    howTo: 'Trois volées de suite sur chacun des quatre doubles les plus utiles pour finir une partie.',
     skill: 'doubles',
     step: 2,
     targets: [20, 16, 10, 8].flatMap((n) => repeat({ segment: n, multiplier: 2 }, 3)),
@@ -118,9 +89,6 @@ export const DRILLS: readonly Drill[] = [
   },
   {
     id: 'doubles-tour',
-    name: 'Tour des doubles',
-    tagline: 'Chaque double, puis le bull',
-    howTo: 'Trois fléchettes sur chaque double, de 1 à 20, puis trois sur le bull rouge.',
     skill: 'doubles',
     step: 3,
     targets: [...all(ONE_TO_TWENTY, 2), BULL],
@@ -130,10 +98,6 @@ export const DRILLS: readonly Drill[] = [
   },
   {
     id: 'bobs-27',
-    name: 'Bob’s 27',
-    tagline: 'Les doubles sous pression',
-    howTo:
-      'Tu pars avec 27 points. Chaque double touché rapporte sa valeur. Si tu rates les trois, tu la perds. À zéro ou moins, c’est fini.',
     skill: 'doubles',
     step: 3,
     targets: [...all(ONE_TO_TWENTY, 2), BULL],
@@ -143,10 +107,6 @@ export const DRILLS: readonly Drill[] = [
   },
   {
     id: 'near-triples',
-    name: 'Approche des triples',
-    tagline: 'Tout le numéro compte',
-    howTo:
-      'Une volée sur le triple 20, le triple 19 puis le triple 18, trois fois de suite. Vise bien le triple, mais tout le numéro compte.',
     skill: 'triples',
     step: 1,
     targets: Array.from({ length: 3 }, () => all([20, 19, 18], 3)).flat(),
@@ -156,9 +116,6 @@ export const DRILLS: readonly Drill[] = [
   },
   {
     id: 't20-series',
-    name: 'Série au triple 20',
-    tagline: '10 volées au même endroit',
-    howTo: 'Dix volées sur le triple 20. Cherche le même geste à chaque fléchette plutôt que la puissance.',
     skill: 'triples',
     step: 2,
     targets: repeat({ segment: 20, multiplier: 3 }, 10),
@@ -168,9 +125,6 @@ export const DRILLS: readonly Drill[] = [
   },
   {
     id: 'triples-switch',
-    name: 'Changement de triple',
-    tagline: 'T20, T19, T18 en alternance',
-    howTo: 'Une volée sur chaque triple, à tour de rôle, cinq fois de suite. Prends le temps de te réaligner.',
     skill: 'triples',
     step: 3,
     targets: Array.from({ length: 5 }, () => all([20, 19, 18], 3)).flat(),
@@ -198,9 +152,8 @@ export function countedZones(drill: Drill, target: Dart): Dart[] {
 }
 
 /** « Combien dans le 5, le 20 ou le 1 ? » */
-export function countQuestion(drill: Drill, target: Dart): string {
-  if (drill.counts === 'target') return 'Combien de fléchettes touchées ?';
-  return `Combien dans ${listNames(countedZones(drill, target).map((z) => `le ${dartLabel(z)}`), 'ou')} ?`;
+export function countQuestion(drill: Drill, target: Dart, t: Texts): string {
+  return drill.counts === 'target' ? t.run.howMany : t.run.howManyIn(countedZones(drill, target).map(dartLabel));
 }
 
 /** Exercice le plus proche au palier voisin, s'il existe. Dans `DRILLS`, les versions d'un même exercice ont le même rang. */

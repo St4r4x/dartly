@@ -26,9 +26,10 @@ import {
 } from '@/domain/darts/drills';
 import type { Dart } from '@/domain/darts/scoring';
 import { drillRunId, type SoloRun } from '@/domain/darts/solo-run';
-import { percent, plural } from '@/domain/format';
+import type { Texts } from '@/domain/i18n';
 import { useDuration } from '@/hooks/use-duration';
 import { useNextItem } from '@/hooks/use-next-item';
+import { useTexts } from '@/hooks/use-language';
 import { useQuery } from '@/hooks/use-query';
 import { useSaveSession } from '@/hooks/use-save-session';
 import { useSoloRun } from '@/hooks/use-solo-run';
@@ -42,18 +43,19 @@ const SKILL_TONES: Record<Skill, Tone> = { singles: 'black', doubles: 'red', tri
 const LANDING_MS = 620;
 
 export default function DrillScreen() {
+  const t = useTexts();
   const { id, planItemId } = useLocalSearchParams<{ id: string; planItemId?: string }>();
   const drill = getDrill(id);
   if (!drill) {
     return (
       <Screen tone="black">
-        <Text>Cet exercice n’existe pas.</Text>
+        <Text>{t.run.unknown}</Text>
       </Screen>
     );
   }
   return (
     <>
-      <Stack.Screen options={{ title: drill.name }} />
+      <Stack.Screen options={{ title: t.drills[drill.id].name }} />
       <SoloGate key={`${drill.id}-${planItemId}`} id={drillRunId(drill.id)} planItemId={planItemId} tone={SKILL_TONES[drill.skill]}>
         {(run) => <DrillRunner drill={drill} run={run} />}
       </SoloGate>
@@ -62,6 +64,7 @@ export default function DrillScreen() {
 }
 
 function DrillRunner({ drill, run }: { drill: Drill; run: SoloRun }) {
+  const t = useTexts();
   const { width, height } = useWindowDimensions();
   const still = useReducedMotion();
   const { list: hits, add, undo: removeLast } = useSoloRun<number>(run);
@@ -104,19 +107,18 @@ function DrillRunner({ drill, run }: { drill: Drill; run: SoloRun }) {
         overlay={(reached || newRecord) && <FallingSegments />}
         hero={
           <ResultHero
-            value={progress.points === null ? percent(progress.hits / progress.attempts) : String(progress.points)}
+            value={progress.points === null ? t.percent(progress.hits / progress.attempts) : String(progress.points)}
             title={
               progress.points === null
-                ? 'Exercice terminé'
+                ? t.run.finished
                 : out
-                  ? `Éliminé au ${targetLabel(drill.targets[progress.index - 1])}`
-                  : `${progress.points > 1 ? 'points' : 'point'} au ${drill.name}`
+                  ? t.run.out(targetLabel(drill.targets[progress.index - 1]))
+                  : t.run.bobs27(progress.points)
             }
             subtitle={[
-              newRecord && `Nouveau record ! L’ancien était de ${formatResult(drill, record)}.`,
-              aim !== null &&
-                (reached ? `Objectif atteint : tu visais ${aim}.` : `Tu visais ${aim}. Il t’en manque ${aim - progress.hits}.`),
-              record === null && 'Première mesure. Elle servira de repère la prochaine fois.',
+              newRecord && t.run.newRecord(formatResult(drill, record, t)),
+              aim !== null && (reached ? t.run.aimReached(aim) : t.run.aimMissed(aim, aim - progress.hits)),
+              record === null && t.run.first,
             ]
               .filter(Boolean)
               .join(' ')}
@@ -125,16 +127,16 @@ function DrillRunner({ drill, run }: { drill: Drill; run: SoloRun }) {
         <Card>
           <StatRow
             stats={[
-              { label: 'Touchées', value: `${progress.hits}/${progress.attempts}` },
+              { label: t.hitsLabel, value: `${progress.hits}/${progress.attempts}` },
               ...(progress.points === null
                 ? []
-                : [{ label: 'Réussite', value: percent(progress.hits / progress.attempts) }]),
+                : [{ label: t.hitRate, value: t.percent(progress.hits / progress.attempts) }]),
             ]}
           />
           <VolleyStrip hits={hits} count={drill.targets.length} />
         </Card>
         <SaveButtons
-          title="Enregistrer"
+          title={t.run.save}
           next={next}
           saving={saving}
           onSave={(onSaved) =>
@@ -150,7 +152,7 @@ function DrillRunner({ drill, run }: { drill: Drill; run: SoloRun }) {
             )
           }
         />
-        <Button kind="plain" title="Corriger la dernière volée" onPress={undo} disabled={saving} />
+        <Button kind="plain" title={t.run.fixLast} onPress={undo} disabled={saving} />
       </Screen>
     );
   }
@@ -175,12 +177,12 @@ function DrillRunner({ drill, run }: { drill: Drill; run: SoloRun }) {
             <Text variant="display">{targetLabel(shown)}</Text>
             <View style={styles.counts}>
               <Text variant="strong">
-                Volée {volley} sur {drill.targets.length}
-                {progress.points !== null && `, ${progress.points} points`}
+                {t.run.volley(volley, drill.targets.length)}
+                {progress.points !== null && `, ${t.points(progress.points)}`}
               </Text>
               {aim !== null && (
                 <Text color={progress.hits >= aim ? 'accent' : 'textSecondary'}>
-                  {progress.hits} sur les {aim} visées
+                  {t.run.aimed(progress.hits, aim)}
                 </Text>
               )}
             </View>
@@ -189,7 +191,7 @@ function DrillRunner({ drill, run }: { drill: Drill; run: SoloRun }) {
       }>
       <KeepAwake />
       <Text variant="strong" style={styles.question}>
-        {countQuestion(drill, shown)}
+        {countQuestion(drill, shown, t)}
       </Text>
       <View style={styles.row}>
         {[0, 1, 2, 3].map((n) => (
@@ -199,30 +201,33 @@ function DrillRunner({ drill, run }: { drill: Drill; run: SoloRun }) {
       {hits.length === 0 ? (
         <>
           <Text color="textSecondary">
-            {drill.howTo}
-            {aim !== null && ` Objectif : ${aim} sur ${drill.targets.length * DARTS_PER_TARGET}.`}
-            {record !== null && ` Ton record : ${formatResult(drill, record)}.`}
+            {[
+              t.drills[drill.id].howTo,
+              ...(aim === null ? [] : [t.run.aim(aim, drill.targets.length * DARTS_PER_TARGET)]),
+              ...(record === null ? [] : [t.run.record(formatResult(drill, record, t))]),
+            ].join(' ')}
           </Text>
           <View>
-            <StepLink label="Plus facile" drill={drillAtStep(drill, -1)} />
-            <StepLink label="Plus dur" drill={drillAtStep(drill, 1)} />
+            <StepLink label={t.run.easier} drill={drillAtStep(drill, -1)} />
+            <StepLink label={t.run.harder} drill={drillAtStep(drill, 1)} />
           </View>
         </>
       ) : (
-        <Button kind="plain" title="Annuler la dernière volée" onPress={undo} />
+        <Button kind="plain" title={t.run.undoLast} onPress={undo} />
       )}
     </Screen>
   );
 }
 
-const formatResult = (drill: Drill, value: number) =>
-  drill.scoring === 'bobs27' ? plural(value, 'point') : plural(value, 'touche');
+const formatResult = (drill: Drill, value: number, t: Texts) =>
+  drill.scoring === 'bobs27' ? t.points(value) : t.hits(value);
 
 /** Remplace l'exercice par sa version au palier voisin. Au programme, elle compte pour le même élément. */
-function StepLink({ label, drill }: { label: string; drill: Drill | undefined }) {
+function StepLink({ label, drill }: { label: (name: string) => string; drill: Drill | undefined }) {
+  const t = useTexts();
   const router = useRouter();
   if (!drill) return null;
-  return <Button kind="plain" title={`${label} : ${drill.name}`} onPress={() => router.setParams({ id: drill.id })} />;
+  return <Button kind="plain" title={label(t.drills[drill.id].name)} onPress={() => router.setParams({ id: drill.id })} />;
 }
 
 /** Une barre par volée, remplie selon le nombre de touches. */

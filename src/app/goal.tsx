@@ -17,8 +17,8 @@ import {
 } from '@/domain/coaching/goal';
 import type { Level } from '@/domain/coaching/level';
 import { goalSkill } from '@/domain/coaching/plan';
-import { SKILL_LABELS } from '@/domain/darts/drills';
 import type { Metric, Session } from '@/domain/darts/sessions';
+import { useTexts } from '@/hooks/use-language';
 import { useQuery } from '@/hooks/use-query';
 import { useTheme } from '@/hooks/use-theme';
 import { clearGoal, getGoal, saveGoal } from '@/storage/goal';
@@ -26,18 +26,7 @@ import { refreshCurrentPlan } from '@/storage/plans';
 import { getProfile } from '@/storage/profile';
 import { listSessions } from '@/storage/sessions';
 
-const METRICS: { value: Metric; label: string }[] = [
-  { value: 'average', label: 'Moyenne' },
-  { value: 'doubles', label: 'Doubles' },
-  { value: 'triples', label: 'Triples' },
-  { value: 'singles', label: 'Simples' },
-];
-const METRIC_HELP: Record<Metric, string> = {
-  average: 'Tes points par volée de trois fléchettes, dans les parties de 301, 501 et 701.',
-  doubles: 'La part de fléchettes réussies dans les exercices de doubles. C’est ce qui te fait finir tes parties.',
-  triples: 'La part de fléchettes réussies dans les exercices de triples. C’est ce qui fait les grosses volées.',
-  singles: 'La part de fléchettes qui touchent le bon numéro dans les exercices de simples. C’est la base du reste.',
-};
+const METRICS: readonly Metric[] = ['average', 'doubles', 'triples', 'singles'];
 
 async function loadGoal(db: SQLiteDatabase) {
   const [goal, sessions, { profile }] = [await getGoal(db), await listSessions(db), await getProfile(db)];
@@ -50,6 +39,7 @@ export default function GoalScreen() {
 }
 
 function GoalForm({ goal, sessions, level }: { goal: Goal | null; sessions: Session[]; level: Level }) {
+  const t = useTexts();
   const db = useSQLiteContext();
   const router = useRouter();
   const [saving, setSaving] = useState(false);
@@ -77,52 +67,49 @@ function GoalForm({ goal, sessions, level }: { goal: Goal | null; sessions: Sess
       tone="green"
       hero={
         target === null ? (
-          <Text>Tu as dépassé toutes les cibles de l’app sur cette mesure. Choisis-en une autre.</Text>
+          <Text>{t.goal.noneLeft}</Text>
         ) : (
           <>
             <View style={styles.stepper}>
-              <StepButton label="Baisser la cible" sign="−" to={lower} onChange={setTarget} />
+              <StepButton label={t.goal.lower} sign="−" to={lower} onChange={setTarget} />
               {/* Du niveau actuel vers la cible : l'anneau montre ce qui est déjà acquis. */}
               <GoalRing ratio={current === null ? 0 : Math.min(1, current / target)} size={190}>
-                <Text style={styles.target} accessibilityLabel={`Cible ${formatMetric(metric, target)}`}>
-                  {formatMetric(metric, target)}
+                <Text style={styles.target} accessibilityLabel={t.goal.target(formatMetric(metric, target, t))}>
+                  {formatMetric(metric, target, t)}
                 </Text>
               </GoalRing>
-              <StepButton label="Monter la cible" sign="+" to={higher} onChange={setTarget} />
+              <StepButton label={t.goal.higher} sign="+" to={higher} onChange={setTarget} />
             </View>
             <Text color="textSecondary" style={styles.centered}>
-              {current === null ? 'Ton niveau n’est pas encore mesuré.' : `Tu es à ${formatMetric(metric, current)}.`}
+              {current === null ? t.goal.unknown : t.goal.current(formatMetric(metric, current, t))}
             </Text>
           </>
         )
       }>
       <Card>
-        <Text variant="heading">Que veux-tu améliorer ?</Text>
+        <Text variant="heading">{t.goal.question}</Text>
         <Segmented
-          label="Mesure"
-          options={METRICS}
+          label={t.measure}
+          options={METRICS.map((value) => ({ value, label: value === 'average' ? t.averageLabel : t.skills[value] }))}
           value={metric}
           onChange={(value) => {
             setMetric(value);
             setTarget(proposal(value));
           }}
         />
-        <Text variant="caption">{METRIC_HELP[metric]}</Text>
+        <Text variant="caption">{t.goal.help[metric]}</Text>
         {target !== null && (
-          <Text variant="caption">
-            Deux séances sur trois travailleront les{' '}
-            {SKILL_LABELS[goalSkill({ metric, target })].toLowerCase()}. Les autres travailleront ton point faible.
-          </Text>
+          <Text variant="caption">{t.goal.effect(goalSkill({ metric, target }))}</Text>
         )}
       </Card>
 
       <Button
-        title="Valider mon objectif"
+        title={t.goal.save}
         disabled={saving || target === null}
         onPress={() => close(() => saveGoal(db, setGoal(goal, { metric, target: target! }, sessions, new Date())))}
       />
       {goal && (
-        <Button kind="plain" title="Supprimer l’objectif" disabled={saving} onPress={() => close(() => clearGoal(db))} />
+        <Button kind="plain" title={t.goal.remove} disabled={saving} onPress={() => close(() => clearGoal(db))} />
       )}
     </Screen>
   );

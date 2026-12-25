@@ -1,3 +1,4 @@
+import type { Texts } from '../i18n';
 import type { Dart } from './scoring';
 import { newX01, throwDart, x01Stats, type X01State } from './x01';
 
@@ -111,9 +112,14 @@ export function x01PlayerStats(legs: readonly X01State[]): X01PlayerStats {
   };
 }
 
-/** Nettoie les prénoms saisis et remplace les vides. Renvoie null si deux joueurs ont le même. */
-export function playerNames(names: readonly string[]): string[] | null {
-  const clean = names.map((name, i) => name.trim() || `Joueur ${i + 1}`);
-  const unique = new Set(clean.map((name) => name.toLocaleLowerCase('fr')));
-  return unique.size === clean.length ? clean : null;
+/** Nettoie les prénoms saisis et remplace les vides. */
+export const playerNames = (names: readonly string[], t: Texts): string[] =>
+  names.map((name, i) => name.trim() || t.match.player(i + 1));
+
+/** Le propriétaire du téléphone est toujours le premier joueur. Son nom suit la langue de l'app. */
+export const displayNames = (names: readonly string[], t: Texts): string[] => [t.match.me, ...names.slice(1)];
+
+/** Faux si deux joueurs ont le même prénom. */
+export function areUnique(names: readonly string[]): boolean {
+  return new Set(names.map((name) => name.toLocaleLowerCase('fr'))).size === names.length;
 }

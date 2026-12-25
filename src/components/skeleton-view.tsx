@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 import type { ClipFrame, Hand, Joint, Point } from '@/domain/throw/types';
+import { useTexts } from '@/hooks/use-language';
 import { useTheme } from '@/hooks/use-theme';
 
 const BODY: [Joint, Joint][] = [
@@ -27,6 +28,7 @@ export function SkeletonView({
   hand: Hand;
   height?: number;
 }) {
+  const { analysis } = useTexts();
   const theme = useTheme();
   const { points } = clip[index];
   const box = boundingBox(clip);
@@ -42,7 +44,7 @@ export function SkeletonView({
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={`Posture du joueur, coude à ${Math.round(clip[index].elbowAngle)} degrés`}>
+      accessibilityLabel={analysis.skeleton(Math.round(clip[index].elbowAngle))}>
       <Svg width="100%" height={height} viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}>
         {bones.map(([a, b]) => {
           const [from, to] = [points[a], points[b]];
