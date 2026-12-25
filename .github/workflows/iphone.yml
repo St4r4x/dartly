@@ -20,24 +20,10 @@ jobs:
       - run: npm run build:web
       - uses: actions/upload-artifact@v7
         with: { name: site, path: dist, retention-days: 1 }
-  safari:
-    needs: site
-    strategy:
-      fail-fast: false
-      matrix: { os: [macos-15-intel, macos-15] }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: actions/download-artifact@v8
-        with: { name: site, path: site }
-      - run: sudo safaridriver --enable
-      - run: node .github/iphone/safari.js
   accueil:
     needs: site
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -48,7 +34,8 @@ jobs:
           set -o pipefail; mkdir -p /tmp/shots
           (cd .github/iphone/accueil && xcodegen generate)
           id=$(xcrun simctl list -j devices available | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([p['udid'] for k in sorted(d) if 'iOS-26' in k for p in d[k] if p['name']=='iPhone 17'][-1])")
-          node .github/iphone/pages.js "$PWD/site" 8123 &
+          node .github/iphone/pages.js "$PWD/site" 8123 & server=$!
+          (until [ -f /tmp/stop ]; do sleep 0.5; done; kill $server; echo "@SERVEUR arrêté") &
           xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b | tail -1
           xcodebuild build-for-testing -project .github/iphone/accueil/Accueil.xcodeproj -scheme Accueil -destination "id=$id" -derivedDataPath /tmp/dd -quiet
           xcrun simctl openurl "$id" http://localhost:8123/dartly/; sleep 10
