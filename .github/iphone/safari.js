@@ -19,7 +19,11 @@ let server; const serve = () => (server = spawn('node', [__dirname + '/pages.js'
   sh('xcrun', 'simctl', 'boot', phone.udid); sh('xcrun', 'simctl', 'bootstatus', phone.udid, '-b');
   sh('xcrun', 'simctl', 'spawn', phone.udid, 'defaults', 'write', 'com.apple.mobilesafari', 'AutomationEnabled', '-bool', 'YES');
   serve();
-  const driver = spawn('safaridriver', ['-p', '4444'], { stdio: 'inherit' }); await wait(2000);
+  const driver = spawn('safaridriver', ['-p', '4444'], { stdio: 'inherit' });
+  require('net').setDefaultAutoSelectFamilyAttemptTimeout(5000);
+  for (let i = 0; ; i++) {
+    try { console.log('pilote', await (await fetch('http://localhost:4444/status')).text()); break; } catch (e) { if (i > 40) throw e; await wait(1500); }
+  }
   const api = async (method, path, body) => {
     const r = await fetch('http://localhost:4444' + path, { method, body: body && JSON.stringify(body), headers: { 'content-type': 'application/json' } });
     const { value } = await r.json(); if (value?.error) throw new Error(`${path}: ${value.error} ${value.message}`); return value;
