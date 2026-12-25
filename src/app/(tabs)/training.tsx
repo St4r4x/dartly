@@ -28,7 +28,12 @@ const STARTS = [301, 501, 701];
 const SKILLS = (['doubles', 'triples', 'singles'] as const).map((value) => ({ value, label: SKILL_LABELS[value] }));
 
 async function loadAdvice(db: SQLiteDatabase) {
-  const [{ profile }, goal, sessions] = [await getProfile(db), await getGoal(db), await listSessions(db)];
+  // Un objectif illisible ne doit pas empêcher de jouer : le conseil se passe de lui.
+  const [{ profile }, goal, sessions] = [
+    await getProfile(db),
+    await getGoal(db).catch(() => null),
+    await listSessions(db),
+  ];
   const forms = skillForms(sessions, profile.level);
   return { forms, goal, drill: adviseDrill(forms, goal, profile.level, sessions) };
 }
