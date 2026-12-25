@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { suggestCheckout } from './checkout';
 import { countedZones, countQuestion, drillAtStep, drillProgress, DRILLS, getDrill } from './drills';
 import { type Dart, dartLabel, dartScore, isValidDart, MISS } from './scoring';
-import { describeMatch, metricSeries, recentAverage, type Session, skillStats } from './sessions';
+import { describeMatch, easySeries, matchRecord, metricSeries, recentAverage, type Session, skillStats } from './sessions';
 import { replayX01, x01Stats } from './x01';
 
 const T = (segment: number): Dart => ({ segment, multiplier: 3 });
@@ -149,6 +149,32 @@ describe('statistiques', () => {
 
   it('trie les points par date', () => {
     expect(metricSeries(sessions, 'average').map((p) => p.value)).toEqual([30, 60]);
+  });
+
+  it('sépare les exercices faciles et le Cricket', () => {
+    const near: Session = { ...sessions[1], id: 4, kind: 'drill', drillId: 'near-triples', darts: 30, hits: 15, points: null };
+    const cricket: Session = {
+      ...base, id: 5, kind: 'cricket', finishedAt: '2026-01-04', darts: 45, average: 1.8,
+      match: { players: [{ name: 'Moi', legs: 1, average: 1.8 }, { name: 'Léa', legs: 0, average: 1.2 }] },
+    };
+    const all = [cricket, ...sessions, near];
+    expect(easySeries(all, 'triples').map((p) => p.value)).toEqual([0.5]);
+    expect(easySeries(all, 'doubles')).toEqual([]);
+    expect(metricSeries(all, 'cricket').map((p) => p.value)).toEqual([1.8]);
+    expect(metricSeries(all, 'average')).toHaveLength(2);
+    expect(metricSeries(all, 'triples')).toHaveLength(1);
+  });
+
+  it('compte les victoires d’un jeu', () => {
+    const versus = (mine: number, theirs: number, kind: 'x01' | 'cricket' = 'x01') =>
+      ({
+        ...sessions[0], kind,
+        match: { players: [{ name: 'Moi', legs: mine, average: 50 }, { name: 'Léa', legs: theirs, average: 50 }] },
+      }) as Session;
+    const all = [versus(2, 1), versus(0, 1), versus(1, 0, 'cricket'), ...sessions];
+    expect(matchRecord(all, 'x01')).toEqual({ played: 2, won: 1 });
+    expect(matchRecord(all, 'cricket')).toEqual({ played: 1, won: 1 });
+    expect(matchRecord(sessions, 'x01')).toEqual({ played: 0, won: 0 });
   });
 
   it('résume une partie à plusieurs', () => {

@@ -24,7 +24,7 @@ export function dateTime(iso: string): string {
 }
 
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
-  return `${count} ${count >= 2 ? pluralForm : singular}`;
+  return `${count} ${Math.abs(count) >= 2 ? pluralForm : singular}`;
 }
 
 /** « Léa », « Léa et Sam », « Léa, Sam et Alex ». */

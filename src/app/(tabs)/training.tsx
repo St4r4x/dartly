@@ -1,6 +1,7 @@
 import { type Href, Link } from 'expo-router';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useSQLiteContext } from 'expo-sqlite';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { drillZone, MiniBoard } from '@/components/board/mini-board';
@@ -9,30 +10,34 @@ import { Appear } from '@/components/effects/appear';
 import { OngoingCard } from '@/components/match/ongoing-card';
 import { SoloRunsCard } from '@/components/solo-runs-card';
 import { StepPips } from '@/components/step-pips';
-import { Card, Row, Screen, Text, Touch } from '@/components/ui';
+import { Card, Row, Screen, Segmented, Text, Touch } from '@/components/ui';
 import { Radius, Spacing, type Tone, Tones } from '@/constants/theme';
-import { skillForms } from '@/domain/coaching/steps';
-import { DRILLS, type Skill, SKILL_LABELS, STEP_LABELS } from '@/domain/darts/drills';
+import { describeGoal } from '@/domain/coaching/goal';
+import { adviseDrill } from '@/domain/coaching/plan';
+import { type SkillForms, skillForms } from '@/domain/coaching/steps';
+import { type Drill, DRILLS, type Skill, SKILL_LABELS, STEP_LABELS } from '@/domain/darts/drills';
 import { useQuery } from '@/hooks/use-query';
 import { ToneContext } from '@/hooks/use-theme';
+import { getGoal } from '@/storage/goal';
 import { clearOngoingMatch, getOngoingMatch } from '@/storage/ongoing-match';
 import { getProfile } from '@/storage/profile';
 import { listSessions } from '@/storage/sessions';
 import { listSoloRuns } from '@/storage/solo-runs';
 
 const STARTS = [301, 501, 701];
-const SKILLS: Skill[] = ['doubles', 'triples', 'singles'];
+const SKILLS = (['doubles', 'triples', 'singles'] as const).map((value) => ({ value, label: SKILL_LABELS[value] }));
 
-async function loadForms(db: SQLiteDatabase) {
-  const [{ profile }, sessions] = [await getProfile(db), await listSessions(db)];
-  return skillForms(sessions, profile.level);
+async function loadAdvice(db: SQLiteDatabase) {
+  const [{ profile }, goal, sessions] = [await getProfile(db), await getGoal(db), await listSessions(db)];
+  const forms = skillForms(sessions, profile.level);
+  return { forms, goal, drill: adviseDrill(forms, goal, profile.level, sessions) };
 }
 
 export default function TrainingScreen() {
   const db = useSQLiteContext();
   const { data: ongoing, reload } = useQuery(getOngoingMatch);
   const { data: runs = [] } = useQuery(listSoloRuns);
-  const { data: forms } = useQuery(loadForms);
+  const { data: advice } = useQuery(loadAdvice);
 
   return (
     <Screen
@@ -46,7 +51,22 @@ export default function TrainingScreen() {
           </>
         )
       }>
-      <Appear>
+      {advice && (
+        <Appear>
+          <Card>
+            <View>
+              <Text variant="heading">Conseillé pour toi</Text>
+              <Text variant="caption">
+                {advice.goal
+                  ? `Pour ton objectif : ${describeGoal(advice.goal)}`
+                  : `Pour progresser aux ${SKILL_LABELS[advice.drill.skill].toLowerCase()}`}
+              </Text>
+            </View>
+            <DrillRow drill={advice.drill} />
+          </Card>
+        </Appear>
+      )}
+      <Appear order={1}>
         <View style={styles.section}>
           <Text variant="heading">Seul</Text>
           <View style={styles.tiles}>
@@ -62,7 +82,7 @@ export default function TrainingScreen() {
           <Text variant="caption">Descendre à zéro et finir sur un double.</Text>
         </View>
       </Appear>
-      <Appear order={1}>
+      <Appear order={2}>
         <View style={styles.section}>
           <Text variant="heading">À plusieurs</Text>
           <View style={styles.tiles}>
@@ -82,7 +102,7 @@ export default function TrainingScreen() {
           <Text variant="caption">De 2 à 4 joueurs, chacun son tour sur ce téléphone.</Text>
         </View>
       </Appear>
-      <Appear order={2}>
+      <Appear order={3}>
         <View style={styles.section}>
           <Text variant="heading">Sans fléchettes</Text>
           <View style={styles.tiles}>
@@ -90,29 +110,39 @@ export default function TrainingScreen() {
           </View>
         </View>
       </Appear>
-      {SKILLS.map((skill, i) => (
-        <Appear key={skill} order={3 + i}>
-          <Card>
-            <View>
-              <Text variant="heading">{SKILL_LABELS[skill]}</Text>
-              <Text variant="caption">
-                {forms ? `Conseillé pour toi : ${STEP_LABELS[forms[skill].step].toLowerCase()}` : ' '}
-              </Text>
-            </View>
-            {DRILLS.filter((d) => d.skill === skill).map((drill) => (
-              <Row
-                key={drill.id}
-                icon={<MiniBoard zone={drillZone(drill)} />}
-                title={drill.name}
-                subtitle={`${drill.tagline}, ${drill.minutes}\u00A0min`}
-                trailing={<StepPips step={drill.step} />}
-                href={{ pathname: '/drill/[id]', params: { id: drill.id } }}
-              />
-            ))}
-          </Card>
+      {advice && (
+        <Appear order={4}>
+          <DrillsCard forms={advice.forms} first={advice.drill.skill} />
         </Appear>
-      ))}
+      )}
     </Screen>
+  );
+}
+
+/** Tous les exercices, une compétence à la fois. */
+function DrillsCard({ forms, first }: { forms: SkillForms; first: Skill }) {
+  const [skill, setSkill] = useState(first);
+  return (
+    <Card>
+      <Text variant="heading">Tous les exercices</Text>
+      <Segmented label="Compétence" options={SKILLS} value={skill} onChange={setSkill} />
+      <Text variant="caption">Ton palier : {STEP_LABELS[forms[skill].step].toLowerCase()}</Text>
+      {DRILLS.filter((d) => d.skill === skill).map((drill) => (
+        <DrillRow key={drill.id} drill={drill} />
+      ))}
+    </Card>
+  );
+}
+
+function DrillRow({ drill }: { drill: Drill }) {
+  return (
+    <Row
+      icon={<MiniBoard zone={drillZone(drill)} />}
+      title={drill.name}
+      subtitle={`${drill.tagline}, ${drill.minutes}\u00A0min`}
+      trailing={<StepPips step={drill.step} />}
+      href={{ pathname: '/drill/[id]', params: { id: drill.id } }}
+    />
   );
 }
 

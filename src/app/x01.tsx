@@ -10,6 +10,7 @@ import { RollingNumber } from '@/components/effects/rolling-number';
 import { x01Callout } from '@/components/effects/visit-effects';
 import { KeepAwake } from '@/components/keep-awake';
 import { ResultHero } from '@/components/result-hero';
+import { SaveButtons } from '@/components/save-buttons';
 import { SoloGate } from '@/components/solo-gate';
 import { Button, Card, Screen, Stat, StatRow, Text } from '@/components/ui';
 import { VisitSlots } from '@/components/visit-slots';
@@ -21,6 +22,7 @@ import { type SoloRun, x01RunId } from '@/domain/darts/solo-run';
 import { replayX01, throwDart, x01Stats } from '@/domain/darts/x01';
 import { decimal, percent } from '@/domain/format';
 import { useCompact } from '@/hooks/use-compact';
+import { useNextItem } from '@/hooks/use-next-item';
 import { useQuery } from '@/hooks/use-query';
 import { useSaveSession } from '@/hooks/use-save-session';
 import { useSoloRun } from '@/hooks/use-solo-run';
@@ -30,7 +32,7 @@ export default function X01Screen() {
   const params = useLocalSearchParams<{ start?: string; planItemId?: string }>();
   const start = [301, 501, 701].includes(Number(params.start)) ? Number(params.start) : 501;
   return (
-    <SoloGate id={x01RunId(start)} planItemId={params.planItemId} tone="black">
+    <SoloGate key={`${start}-${params.planItemId}`} id={x01RunId(start)} planItemId={params.planItemId} tone="black">
       {(run) => <X01Game start={start} run={run} />}
     </SoloGate>
   );
@@ -39,6 +41,7 @@ export default function X01Screen() {
 function X01Game({ start, run }: { start: number; run: SoloRun }) {
   const { list: darts, add, undo } = useSoloRun<Dart>(run);
   const { save, saving } = useSaveSession(run.planItemId);
+  const next = useNextItem(run.planItemId);
   const { callout, show } = useCallout();
   const compact = useCompact();
 
@@ -51,8 +54,8 @@ function X01Game({ start, run }: { start: number; run: SoloRun }) {
   const checkout = game.finished ? null : suggestCheckout(game.remaining, 3 - game.current.length);
 
   const play = (dart: Dart) => {
-    const next = throwDart(game, dart);
-    const visit = next.visits.length > game.visits.length && !next.finished ? next.visits.at(-1)! : null;
+    const after = throwDart(game, dart);
+    const visit = after.visits.length > game.visits.length && !after.finished ? after.visits.at(-1)! : null;
     const content = visit && x01Callout(visit);
     if (content) show(content);
     if (visit?.bust) haptics.fail();
@@ -87,10 +90,11 @@ function X01Game({ start, run }: { start: number; run: SoloRun }) {
             </Text>
           )}
         </Card>
-        <Button
+        <SaveButtons
           title="Enregistrer la partie"
-          disabled={saving}
-          onPress={() =>
+          next={next}
+          saving={saving}
+          onSave={(onSaved) =>
             save(
               {
                 kind: 'x01',
@@ -100,7 +104,7 @@ function X01Game({ start, run }: { start: number; run: SoloRun }) {
                 checkoutAttempts: game.checkoutAttempts,
                 match: null,
               },
-              { log: darts },
+              { log: darts, onSaved },
             )
           }
         />

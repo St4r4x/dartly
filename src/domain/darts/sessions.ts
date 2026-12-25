@@ -42,14 +42,21 @@ export type MatchResult = { players: { name: string; legs: number; average: numb
 export type Session = DrillSession | X01Session | CricketSession;
 export type NewSession = Omit<DrillSession, 'id'> | Omit<X01Session, 'id'> | Omit<CricketSession, 'id'>;
 
+const isWon = ({ players: [me, ...others] }: MatchResult) => others.every((p) => me.legs > p.legs);
+
+/** Bilan des parties à plusieurs d'un jeu. */
+export function matchRecord(sessions: readonly Session[], kind: 'x01' | 'cricket'): { played: number; won: number } {
+  const matches = sessions.flatMap((s) => (s.kind === kind && s.match ? [s.match] : []));
+  return { played: matches.length, won: matches.filter(isWon).length };
+}
+
 /** « Léa et Sam », « gagné 2 à 1 ». Le score n'est utile qu'à deux joueurs et en plusieurs manches. */
-export function describeMatch({ players }: MatchResult): { opponents: string; result: string } {
-  const [me, ...others] = players;
-  const won = others.every((p) => me.legs > p.legs);
+export function describeMatch(match: MatchResult): { opponents: string; result: string } {
+  const [me, ...others] = match.players;
   const score = others.length === 1 && me.legs + others[0].legs > 1 ? ` ${me.legs} à ${others[0].legs}` : '';
   return {
     opponents: listNames(others.map((p) => p.name)),
-    result: (won ? 'gagné' : 'perdu') + score,
+    result: (isWon(match) ? 'gagné' : 'perdu') + score,
   };
 }
 
@@ -101,15 +108,27 @@ export function recentAverage(sessions: readonly Session[], games = 5): number |
 export type Metric = 'average' | Skill;
 export type MetricPoint = { at: string; value: number };
 
-/** Série chronologique d'une mesure (moyenne en points, ou réussite de 0 à 1). */
-export function metricSeries(sessions: readonly Session[], metric: Metric): MetricPoint[] {
-  const points: MetricPoint[] = [];
-  for (const s of sessions) {
-    if (s.kind === 'x01') {
-      if (metric === 'average') points.push({ at: s.finishedAt, value: s.average });
-    } else if (s.kind === 'drill' && s.darts > 0 && measuredSkill(getDrill(s.drillId)) === metric) {
-      points.push({ at: s.finishedAt, value: s.hits / s.darts });
-    }
-  }
+/** Série chronologique d'une mesure (moyenne en points ou en touches, ou réussite de 0 à 1). */
+export function metricSeries(sessions: readonly Session[], metric: Metric | 'cricket'): MetricPoint[] {
+  return series(sessions, (s) => {
+    if (s.kind === 'x01') return metric === 'average' ? s.average : null;
+    if (s.kind === 'cricket') return metric === 'cricket' ? s.average : null;
+    return measuredSkill(getDrill(s.drillId)) === metric ? s.hits / s.darts : null;
+  });
+}
+
+/** Réussite aux exercices faciles d'une compétence, où la zone est élargie. Ne se compare pas à `metricSeries`. */
+export function easySeries(sessions: readonly Session[], skill: Skill): MetricPoint[] {
+  return series(sessions, (s) => {
+    const drill = s.kind === 'drill' ? getDrill(s.drillId) : undefined;
+    return s.kind === 'drill' && drill?.skill === skill && drill.counts !== 'target' ? s.hits / s.darts : null;
+  });
+}
+
+function series(sessions: readonly Session[], valueOf: (s: Session) => number | null): MetricPoint[] {
+  const points = sessions.flatMap((s) => {
+    const value = s.darts > 0 ? valueOf(s) : null;
+    return value === null ? [] : [{ at: s.finishedAt, value }];
+  });
   return points.sort((a, b) => a.at.localeCompare(b.at));
 }

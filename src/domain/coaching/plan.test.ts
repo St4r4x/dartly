@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
 import { getDrill } from '../darts/drills';
+import type { Session } from '../darts/sessions';
 import type { Goal } from './goal';
-import { generatePlan, goalSkill, isOutdated, keepStarted, nextSession, rankWeaknesses, skipItem, weekStartOf } from './plan';
+import {
+  adviseDrill,
+  generatePlan,
+  goalSkill,
+  isOutdated,
+  keepStarted,
+  nextInSession,
+  nextSession,
+  rankWeaknesses,
+  skipItem,
+  weekStartOf,
+} from './plan';
 import type { SkillForm } from './steps';
 
 const form = (rate: number | null, target: number, step: SkillForm['step'] = 2): SkillForm => ({ rate, target, step });
@@ -164,6 +176,39 @@ describe('programme', () => {
     // Une séance où l'on a seulement passé un élément est commencée : elle ne change plus.
     const fresh = generatePlan({ ...options, planId: 'p2', forms: measured, sessionsPerWeek: 2 });
     expect(keepStarted(skipped, fresh, new Set()).sessions.map((s) => s.id)).toEqual(['p1-s1', 'p2-s2']);
+  });
+
+  it('enchaîne les éléments d’une séance', () => {
+    const plan = generatePlan({ ...options, forms: measured, sessionsPerWeek: 2 });
+    const [first, second, video, game] = plan.sessions[0].items;
+    expect([first, second, video, game].map((i) => i.kind)).toEqual(['drill', 'drill', 'throw', 'x01']);
+    const next = (itemId: string, ...done: string[]) => nextInSession(plan, new Set(done), itemId)?.id;
+    expect(next(first.id)).toBe(second.id);
+    // Filmer demande de se préparer : on ne tombe pas dessus par surprise.
+    expect(next(second.id, first.id)).toBe(game.id);
+    // Un élément sauté se retrouve à la fin.
+    expect(next(game.id, second.id)).toBe(first.id);
+    expect(next(game.id, first.id, second.id)).toBeUndefined();
+    expect(nextInSession(skipItem(plan, second.id), new Set(), first.id)?.id).toBe(game.id);
+    // La séance suivante attend un autre jour, et un ancien programme ne dit rien.
+    expect(next(plan.sessions[1].items.at(-1)!.id, ...plan.sessions[1].items.map((i) => i.id))).toBeUndefined();
+    expect(next('inconnu')).toBeUndefined();
+  });
+
+  it('conseille l’exercice le plus ancien de la compétence à travailler', () => {
+    const run = (drillId: string): Session => ({
+      id: 1, kind: 'drill', drillId, finishedAt: '', durationS: 60, planItemId: null, darts: 30, hits: 3, points: null,
+    });
+    const advise = (forms: typeof measured, goal: Goal | null, ...played: string[]) =>
+      adviseDrill(forms, goal, 'intermediate', played.map(run)).id;
+    // Au palier moyen, un exercice facile revient après celui du palier.
+    expect(advise(measured, null)).toBe('finishing-doubles');
+    expect(advise(measured, null, 'finishing-doubles')).toBe('near-doubles');
+    expect(advise(measured, null, 'near-doubles', 'finishing-doubles')).toBe('finishing-doubles');
+    const goal = (metric: Goal['metric'], target: number): Goal => ({ metric, target, start: null, startedAt: '' });
+    expect(advise(measured, goal('average', 50))).toBe('t20-series');
+    // Au palier facile, un objectif aux doubles demande aussi de viser les vrais doubles.
+    expect(advise(easy, goal('doubles', 0.1), 'near-doubles')).toBe('finishing-doubles');
   });
 
   it('fait commencer la semaine le lundi', () => {

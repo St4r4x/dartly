@@ -64,9 +64,9 @@ export default function SessionScreen() {
 function sessionStats(session: Session): { label: string; value: string }[] {
   if (session.kind === 'drill') {
     return [
+      ...(session.points === null ? [] : [{ label: 'Points', value: String(session.points) }]),
       { label: 'Réussite', value: percent(session.hits / session.darts) },
       { label: 'Touchées', value: `${session.hits}/${session.darts}` },
-      ...(session.points === null ? [] : [{ label: 'Points', value: String(session.points) }]),
     ];
   }
   if (session.kind === 'cricket') {
