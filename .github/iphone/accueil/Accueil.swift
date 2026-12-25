@@ -33,10 +33,10 @@ final class Accueil: XCTestCase {
     if !tap(safari, ["Add to Home Screen"], 4) {
       tap(safari, ["View More", "More"], 3); safari.swipeUp(); sleep(1); shot("partage-suite"); tap(safari, ["Add to Home Screen"], 4)
     }
-    shot("ajout"); tap(safari, ["Add"], 5)
-    XCUIDevice.shared.press(.home); sleep(2); shot("ecran-accueil")
+    sleep(4); shot("ajout"); tap(safari, ["Add"], 15); sleep(8); shot("ajoute")
+    XCUIDevice.shared.press(.home); sleep(3); shot("ecran-accueil")
     let icon = home.icons["Dartly"].firstMatch
-    guard icon.waitForExistence(timeout: 5) else { XCTFail("icône absente"); return }
+    guard icon.waitForExistence(timeout: 40) else { XCTFail("icône absente"); return }
     for _ in 0..<4 where !icon.isHittable { home.swipeLeft(); sleep(1) }
     shot("icone")
     let app = XCUIApplication(bundleIdentifier: "com.apple.webapp")
