@@ -42,22 +42,22 @@ export default function ProgressScreen() {
       tone="black"
       tabTitle="Progrès"
       hero={
-        <>
-          <Segmented
-            label="Mesure"
-            options={METRICS.filter((m) => m.value !== 'cricket' || hasCricket)}
-            value={metric}
-            onChange={setMetric}
-          />
-          {data && (
+        data && (
+          <>
+            <Segmented
+              label="Mesure"
+              options={METRICS.filter((m) => m.value !== 'cricket' || hasCricket)}
+              value={metric}
+              onChange={setMetric}
+            />
             <MetricChart
               key={`${metric}-${data.sessions.length}`}
               sessions={data.sessions}
               metric={metric}
               goal={data.goal?.metric === metric ? data.goal : null}
             />
-          )}
-        </>
+          </>
+        )
       }>
       {sessions?.length === 0 && (
         <Text color="textSecondary">Tes parties et tes exercices s’ajouteront ici au fil des séances.</Text>
