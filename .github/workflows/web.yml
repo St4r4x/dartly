@@ -1,0 +1,51 @@
+name: Site
+
+# Construit la version web et la met en ligne : https://st4r4x.github.io/dartly/
+# Demande une fois, dans les réglages du dépôt : Pages, puis Source « GitHub Actions ».
+on:
+  # Lancé par la CI après une fusion automatique.
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [src/**, assets/**, public/**, scripts/**, app.config.js, app.json, package.json, package-lock.json]
+
+permissions:
+  contents: read
+
+concurrency: pages
+
+jobs:
+  build:
+    name: Construire
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:web
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    name: Mettre en ligne
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

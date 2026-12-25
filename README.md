@@ -1,6 +1,8 @@
 # Dartly
 
-Application mobile (iOS et Android) pour progresser aux fléchettes : analyse du lancer par vidéo, exercices, statistiques et programme de la semaine.
+Application pour progresser aux fléchettes : exercices, parties, statistiques, programme de la semaine et, sur Android, analyse du lancer par vidéo. Sur iPhone, elle s'installe depuis le navigateur. En français et en anglais.
+
+**Android** : [télécharger l'app](https://github.com/St4r4x/dartly/releases/latest/download/dartly.apk) · **iPhone** : [ouvrir Dartly dans Safari](https://st4r4x.github.io/dartly/)
 
 <p align="center">
   <img src="docs/captures/aujourdhui.png" width="200" alt="Aujourd’hui : objectif de 45 de moyenne et séance en cours">
@@ -16,17 +18,28 @@ Application mobile (iOS et Android) pour progresser aux fléchettes : analyse du
 - **Lancer** : la posture est détectée sur le téléphone à partir d'une vidéo au ralenti. L'app mesure le coude, l'épaule, la durée du geste et la régularité entre les lancers.
 - **Progrès** : l'évolution de la moyenne et des réussites, tes meilleurs numéros et ceux à travailler, tes victoires, et tout l'historique. Les exercices faciles ont leur propre courbe, car leur zone est élargie. Chaque partie s'ouvre pour voir son détail, corriger une volée ou la supprimer.
 
+L'app suit la langue du téléphone, le français ou l'anglais. On peut en changer dans « Mon profil ».
+
 Les données restent sur le téléphone (SQLite). Il n'y a pas de compte. Depuis « Mon profil », on peut enregistrer une sauvegarde dans un fichier et la restaurer, sans les analyses vidéo : leurs poses ne quittent pas le téléphone.
 
 ## Installer sur Android
 
 [Télécharger la dernière version](https://github.com/St4r4x/dartly/releases/latest/download/dartly.apk). Android demande d'autoriser l'installation depuis le navigateur. Ensuite, l'app signale elle-même les nouvelles versions et les installe après confirmation.
 
+## Installer sur iPhone
+
+1. Ouvrir <https://st4r4x.github.io/dartly/> dans Safari.
+2. Toucher Partager (dans le menu « ••• » sur les iPhone récents), puis « Sur l'écran d'accueil ».
+3. Ouvrir Dartly depuis son icône, et seulement là : Safari et l'app installée ne partagent pas leurs résultats.
+
+L'app marche ensuite sans réseau et se met à jour seule, à l'ouverture qui suit le téléchargement d'une nouvelle version. Il n'y a pas d'analyse vidéo. iOS peut effacer les données d'un site : mieux vaut faire une sauvegarde de temps en temps depuis « Mon profil ».
+
 ## Développer
 
 ```bash
 npm install
 npm run web        # aperçu dans le navigateur, sans l'analyse vidéo
+npm run build:web  # construit le site dans dist/, avec le mode hors ligne
 npm run android    # compile et installe l'app (Android Studio requis)
 npm run ios        # pareil sur Mac avec Xcode
 ```
@@ -50,13 +63,19 @@ Le jeton de l'app peut être extrait par quelqu'un qui possède l'app. Le serveu
 | Dossier | Contenu |
 | --- | --- |
 | `src/domain` | Toute la logique, en TypeScript pur et testée : scores, exercices, analyse du lancer, programme |
+| `src/domain/i18n` | Tous les textes de l'app, en français et en anglais |
 | `src/app` | Les écrans (expo-router) |
 | `src/components` | Les composants d'interface |
 | `src/storage` | La base SQLite et ses migrations |
 | `src/services` | Le choix et l'analyse d'une vidéo, l'appel au coach, les fichiers, les mises à jour |
 | `modules/pose-detector` | La détection de la posture : Apple Vision sur iOS, ML Kit sur Android |
 | `modules/document-creator` | Le choix de l'endroit où enregistrer un fichier, sur Android |
+| `public`, `scripts` | La page du site, ses icônes, et de quoi le construire pour marcher hors ligne |
 | `server` | Le serveur du coach IA |
+
+## Langues
+
+`src/domain/i18n/fr.ts` contient tous les textes. `en.ts` doit avoir les mêmes entrées, sinon la vérification des types échoue. Un écran les lit avec `useTexts()`, une fonction de `src/domain` les reçoit en paramètre. Rien de ce qui est enregistré ne contient de texte : une donnée s'affiche dans la langue du moment. Seules exceptions : les avis du coach, les prénoms et les nouveautés des versions, qui viennent du titre des PR et ne s'affichent qu'en français.
 
 ## Difficulté des exercices
 
@@ -94,6 +113,8 @@ La CI relance ces trois commandes sur chaque PR. Si tout passe, la PR est fusion
 
 Quand une fusion change l'app, `.github/workflows/release.yml` la compile, la signe et la publie dans les [versions du dépôt](https://github.com/St4r4x/dartly/releases). Il n'y a rien d'autre à faire : `UpdateCard` propose la nouvelle version sur l'écran d'accueil. Le titre de la PR devient la ligne de nouveautés affichée dans l'app.
 
+De la même façon, `.github/workflows/web.yml` met en ligne la version web sur GitHub Pages. Les réglages du dépôt doivent avoir, dans Pages, la source « GitHub Actions ». Tous les fichiers du site sont gardés par le navigateur (`scripts/service-worker.js`) : une nouvelle version se télécharge en arrière-plan et remplace l'ancienne d'un bloc à l'ouverture suivante, jamais au milieu d'une partie.
+
 La clé de signature est dans deux secrets du dépôt, `ANDROID_KEYSTORE` (fichier en base64) et `ANDROID_KEYSTORE_PASSWORD`. Sans eux, l'app est compilée mais pas publiée. **Garde une copie de la clé** : Android refuse une mise à jour signée autrement, et il faudrait alors désinstaller l'app.
 
 ## Limites connues
@@ -101,4 +122,5 @@ La clé de signature est dans deux secrets du dépôt, `ANDROID_KEYSTORE` (fichi
 - **Seuils à recaler** : les repères de `src/domain/throw/findings.ts` sont des valeurs de départ. Ceux des exercices (`TARGET_RATES` et `STEP_RATES`, dans `src/domain/coaching`) viennent de lancers simulés, pas de vrais joueurs.
 - **Lâcher estimé** : il est placé au pic de vitesse du poignet. Les doigts et la fléchette ne sont pas suivis.
 - **Cadence** : sous 100 images par seconde, les durées ne sont pas fiables. L'app prévient.
-- **Analyse vidéo jamais essayée sur un téléphone** : l'app tourne sur Android, mais sans essai de la détection de posture sur une vraie vidéo. La partie iOS n'a pas encore été compilée.
+- **Analyse vidéo jamais essayée sur un téléphone** : l'app tourne sur Android, mais sans essai de la détection de posture sur une vraie vidéo. L'app iOS native n'a pas encore été compilée.
+- **Un seul onglet** : sur le web, la base ne s'ouvre que dans un onglet à la fois. L'app le dit.
