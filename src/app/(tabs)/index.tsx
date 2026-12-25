@@ -8,6 +8,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { MiniBoard } from '@/components/board/mini-board';
 import { Appear } from '@/components/effects/appear';
 import { GoalHero } from '@/components/goal-hero';
+import { InstallCard } from '@/components/install-card';
 import { itemHref, PlanRows } from '@/components/plan-rows';
 import { UpdateCard } from '@/components/update-card';
 import { Button, Card, Row, Screen, StatRow, Text, Touch } from '@/components/ui';
@@ -76,6 +77,7 @@ export default function TodayScreen() {
         )
       }>
       <UpdateCard />
+      <InstallCard />
       {next && upcoming ? (
         <Appear>
           <Card>

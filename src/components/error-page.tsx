@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackupCard } from '@/components/backup-card';
+import { SafeAreas } from '@/components/safe-areas';
 import { Button, Card, Text } from '@/components/ui';
 import { MAX_CONTENT_WIDTH, Spacing } from '@/constants/theme';
 import { useTexts } from '@/hooks/use-language';
@@ -29,12 +30,14 @@ export function AppError({ error, retry }: ErrorBoundaryProps) {
   const { errors } = useTexts();
   useEffect(() => SplashScreen.hide(), []);
   return (
-    <ErrorPage
-      title={errors.app}
-      advice={errors.appText}
-      error={error}
-      retry={retry}
-    />
+    <SafeAreas>
+      <ErrorPage
+        title={errors.app}
+        advice={process.env.EXPO_OS === 'web' ? errors.webText : errors.appText}
+        error={error}
+        retry={retry}
+      />
+    </SafeAreas>
   );
 }
 

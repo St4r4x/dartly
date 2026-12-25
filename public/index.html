@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <!-- `cover` : l'app va jusqu'aux bords de l'iPhone et gère elle-même l'encoche.
+         Le reste empêche de dézoomer quand une animation dépasse de l'écran, ce qui fausserait les marges. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, minimum-scale=1, shrink-to-fit=no, viewport-fit=cover"
+    />
+    <title>%WEB_TITLE%</title>
+    <meta name="description" content="Progresse aux fléchettes : programme d’entraînement, parties et suivi de tes progrès." />
+    <meta property="og:title" content="Dartly" />
+    <meta property="og:description" content="Progresse aux fléchettes : programme d’entraînement, parties et suivi de tes progrès." />
+    <meta property="og:image" content="https://st4r4x.github.io/dartly/icons/icon-512.png" />
+    <!-- Mis à jour par SystemBar pour suivre la couleur de la page. -->
+    <meta name="theme-color" content="#0F1311" />
+
+    <!-- Installation sur l'écran d'accueil. -->
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Dartly" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+        /* Même image que LaunchScreen, le temps que l'app se télécharge. */
+        background: #0f1311 url('/icons/launch.png') center / 160px no-repeat;
+        /* Des gestes d'app, pas de page web : ni zoom au double appui, ni sélection, ni voile gris. */
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      input {
+        -webkit-user-select: text;
+        user-select: text;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+      /* Installée sur iPhone, 100 % s'arrête avant le bas de l'écran. */
+      @media (display-mode: standalone) {
+        html,
+        body,
+        #root {
+          height: 100vh;
+        }
+      }
+      /* Sur iPhone, l'heure et la batterie sont toujours en blanc : on fonce le haut des pages claires. */
+      html[data-light-top]::before {
+        content: '';
+        position: fixed;
+        inset: 0 0 auto;
+        height: env(safe-area-inset-top);
+        background: rgb(15 19 17 / 55%);
+        z-index: 1;
+        pointer-events: none;
+      }
+    </style>
+    <script>
+      // Hors ligne et mises à jour. Le navigateur prépare la nouvelle version en arrière-plan ; elle sert à
+      // l'ouverture suivante, jamais au milieu d'une partie. Reste ici pour marcher même si l'app ne démarre pas.
+      if ('serviceWorker' in navigator) {
+        const workers = navigator.serviceWorker;
+        workers.getRegistration('/').then((registration) => {
+          if (!registration?.waiting) return;
+          workers.addEventListener('controllerchange', () => location.reload(), { once: true });
+          registration.waiting.postMessage('activate');
+        });
+        addEventListener('load', async () => {
+          const registration = await workers.register('/sw.js', { updateViaCache: 'none' }).catch(() => null);
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') registration?.update().catch(() => {});
+          });
+        });
+      }
+      // Demande au navigateur de ne pas effacer les résultats pour gagner de la place.
+      navigator.storage?.persist?.().catch(() => {});
+    </script>
+  </head>
+
+  <body>
+    <noscript>Dartly a besoin de JavaScript.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

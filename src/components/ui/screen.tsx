@@ -1,5 +1,4 @@
 import { Stack, useIsFocused } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
@@ -9,6 +8,7 @@ import { Wedges } from '@/components/board/wedges';
 import { Fonts, MAX_CONTENT_WIDTH, Spacing, type Tone, Tones } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+import { SystemBar } from './system-bar';
 import { Text } from './text';
 import { Toned } from './toned';
 
@@ -44,7 +44,7 @@ export function Screen({ tone, tabTitle, headerRight, hero, overlay, children }:
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
       {/* Les onglets restent montés : seul celui qu'on voit choisit la couleur des icônes système. */}
-      {focused && <StatusBar style={tone === 'sisal' ? 'dark' : 'light'} />}
+      {focused && <SystemBar light={tone === 'sisal'} color={toned.background} />}
       {!isTab && (
         <Stack.Screen
           options={{

@@ -619,11 +619,21 @@ export const en: Texts = {
     openPage: 'Open the download page',
   },
 
+  install: {
+    iphone: 'Install Dartly on your iPhone',
+    iphoneSteps: 'In Safari, tap Share, then “Add to Home Screen”. On recent iPhones, Share is in the “•••” menu.',
+    iphoneFirst: 'Do it before you start: your results will not move from Safari to the app.',
+    android: 'Dartly is also an Android app',
+    androidText: 'It can analyse your throws on video too.',
+    download: 'Download the app',
+  },
+
   errors: {
     screen: 'This page can’t be shown',
     screenText: 'Try again. If it keeps happening, some saved data is probably damaged: restore your last backup.',
     app: 'Dartly won’t start',
     appText: 'Try again. If it keeps happening, reinstall the app, then restore your last backup from “My profile”.',
+    webText: 'Close any other Dartly tabs and leave private browsing, then try again.',
     loading: 'Dartly is loading',
   },
 };

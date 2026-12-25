@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { AppError, ScreenError } from '@/components/error-page';
 import { LanguageProvider } from '@/components/language-provider';
 import { LaunchScreen } from '@/components/launch-screen';
+import { SafeAreas } from '@/components/safe-areas';
 import { Fonts } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTexts } from '@/hooks/use-language';
@@ -21,8 +22,12 @@ import { DATABASE_NAME, migrate } from '@/storage/database';
 // L'écran natif reste en place jusqu'à ce que LaunchScreen soit prêt à prendre la suite.
 SplashScreen.preventAutoHideAsync();
 
-/** Une page qui échoue affiche ScreenError à sa place, sans fermer l'app. */
-export const unstable_settings = { screenErrorBoundary: ScreenError };
+export const unstable_settings = {
+  /** Une page qui échoue affiche ScreenError à sa place, sans fermer l'app. */
+  screenErrorBoundary: ScreenError,
+  /** Une page ouverte par son adresse garde un retour vers l'accueil. */
+  anchor: '(tabs)',
+};
 export { AppError as ErrorBoundary };
 
 export default function RootLayout() {
@@ -57,8 +62,10 @@ export default function RootLayout() {
       <NavigationBar style="auto" />
       <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate}>
         <LanguageProvider>
-          <Ready onReady={setReady} />
-          <Screens />
+          <SafeAreas>
+            <Ready onReady={setReady} />
+            <Screens />
+          </SafeAreas>
         </LanguageProvider>
       </SQLiteProvider>
       {launching && <LaunchScreen ready={ready} onDone={() => setLaunching(false)} />}

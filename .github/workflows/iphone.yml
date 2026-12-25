@@ -1,0 +1,34 @@
+name: Essai iPhone
+# Temporaire : essaie la version web dans Safari sur un iPhone simulé.
+on:
+  push:
+    branches: [claude/busy-fermat-j6we5n]
+    paths: [.github/workflows/iphone.yml, .github/iphone/**]
+permissions:
+  contents: read
+concurrency: { group: iphone, cancel-in-progress: true }
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { EXPO_NO_TELEMETRY: '1' }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:web
+      - uses: actions/upload-artifact@v7
+        with: { name: site, path: dist, retention-days: 1 }
+  safari:
+    needs: site
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v8
+        with: { name: site, path: site }
+      - run: xcrun simctl list runtimes; xcrun simctl list devices available | grep -E "iOS|iPhone" | head -30
+      - run: node .github/iphone/safari.js

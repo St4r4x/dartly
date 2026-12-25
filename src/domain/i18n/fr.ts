@@ -655,6 +655,17 @@ export const fr = {
     openPage: 'Ouvrir la page de téléchargement',
   },
 
+  /** Version web seulement. */
+  install: {
+    iphone: 'Installe Dartly sur ton iPhone',
+    iphoneSteps:
+      'Dans Safari, touche Partager, puis « Sur l’écran d’accueil ». Sur les iPhone récents, Partager est dans le menu « ••• ».',
+    iphoneFirst: 'Fais-le avant de commencer : tes résultats ne passeront pas de Safari à l’app.',
+    android: 'Dartly existe en app Android',
+    androidText: 'Elle analyse aussi tes lancers en vidéo.',
+    download: 'Télécharger l’app',
+  },
+
   errors: {
     screen: 'Cette page ne s’affiche pas',
     screenText:
@@ -662,6 +673,7 @@ export const fr = {
     app: 'Dartly ne démarre pas',
     appText:
       'Réessaie. Si ça continue, réinstalle l’app, puis restaure ta dernière sauvegarde depuis « Mon profil ».',
+    webText: 'Ferme les autres onglets de Dartly et quitte la navigation privée, puis réessaie.',
     loading: 'Dartly se charge',
   },
 };
