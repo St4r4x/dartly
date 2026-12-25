@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { getDrill } from '../darts/drills';
+import { en } from '../i18n/en';
+import { fr } from '../i18n/fr';
 import type { Session } from '../darts/sessions';
 import type { Goal } from './goal';
 import {
   adviseDrill,
+  describeReason,
   generatePlan,
   goalSkill,
   isOutdated,
@@ -23,7 +26,8 @@ const unknown = { singles: form(null, 0.7), doubles: form(null, 0.14), triples: 
 const easy = { singles: form(0.6, 0.75, 1), doubles: form(0.2, 0.35, 1), triples: form(0.4, 0.45, 1) };
 const drillIds = (plan: ReturnType<typeof generatePlan>) =>
   plan.sessions.map((s) => s.items.flatMap((i) => i.drillId ?? []));
-const options = { level: 'intermediate' as const, weekStart: '2026-12-21', planId: 'p1' };
+const options = { level: 'intermediate' as const, weekStart: '2026-12-21', planId: 'p1', canFilm: true };
+const why = (plan: ReturnType<typeof generatePlan>, t = fr) => describeReason(plan.reason!, t);
 
 describe('programme', () => {
   it('met le point le plus en retard en tête', () => {
@@ -57,13 +61,14 @@ describe('programme', () => {
   });
 
   it('explique son choix', () => {
-    expect(generatePlan({ ...options, forms: measured, sessionsPerWeek: 3 }).rationale).toBe(
+    expect(why(generatePlan({ ...options, forms: measured, sessionsPerWeek: 3 }))).toBe(
       'Priorité aux doubles : 7 % de réussite pour 14 % visés. Doubles, palier moyen : à 12 % de réussite, tu passes au suivant.',
     );
-    expect(generatePlan({ ...options, forms: easy, sessionsPerWeek: 3 }).rationale).toBe(
+    expect(why(generatePlan({ ...options, forms: easy, sessionsPerWeek: 3 }))).toBe(
       'Priorité aux doubles : 20 % de réussite pour 35 % visés. Doubles, palier facile : à 35 % de réussite aux exercices faciles, tu passes au suivant.',
     );
-    expect(generatePlan({ ...options, forms: unknown, sessionsPerWeek: 3 }).rationale).toContain('repérage');
+    expect(why(generatePlan({ ...options, forms: unknown, sessionsPerWeek: 3 }))).toContain('repérage');
+    expect(why(generatePlan({ ...options, forms: measured, sessionsPerWeek: 3 }), en)).toContain('7% hit rate');
   });
 
   it('adapte les exercices au palier', () => {
@@ -86,8 +91,17 @@ describe('programme', () => {
     const plan = generatePlan({ ...options, forms: measured, sessionsPerWeek: 3 });
     expect(isOutdated(plan, measured)).toBe(false);
     expect(isOutdated(plan, { ...measured, triples: form(0.09, 0.1, 3) })).toBe(true);
-    // Programme enregistré avant l'arrivée des paliers.
+    // Programme enregistré avant l'arrivée des paliers, puis avant la version anglaise.
     expect(isOutdated({ ...plan, steps: undefined }, measured)).toBe(true);
+    expect(isOutdated({ ...plan, reason: undefined }, measured)).toBe(true);
+  });
+
+  it('ne demande pas de filmer là où l’analyse n’existe pas', () => {
+    const plan = generatePlan({ ...options, canFilm: false, forms: measured, sessionsPerWeek: 2 });
+    expect(plan.sessions.map((s) => s.items.map((i) => i.kind))).toEqual([
+      ['drill', 'drill', 'x01'],
+      ['drill', 'drill', 'x01'],
+    ]);
   });
 
   describe('avec un objectif', () => {
@@ -117,10 +131,10 @@ describe('programme', () => {
     });
 
     it('explique la semaine', () => {
-      expect(plan(goal('average', 50), 3).rationale).toBe(
+      expect(why(plan(goal('average', 50), 3))).toBe(
         'Tes séances travaillent d’abord les triples, ce qui fait le plus monter ta moyenne. Triples, palier moyen : à 8 % de réussite, tu passes au suivant.',
       );
-      expect(plan(goal('singles', 0.8), 3).rationale).toBe(
+      expect(why(plan(goal('singles', 0.8), 3))).toBe(
         'Tes séances travaillent d’abord les simples. Simples, palier moyen.',
       );
     });
@@ -138,9 +152,8 @@ describe('programme', () => {
       });
       const mixed = keepStarted(old, fresh, new Set([old.sessions[0].items[1].id]));
       expect(mixed.sessions.map((s) => s.focus)).toEqual(['doubles', 'triples', 'doubles']);
-      expect(mixed.sessions.map((s) => s.title)).toEqual(['Séance 1', 'Séance 2', 'Séance 3']);
       expect(mixed.sessions[0].id).toBe(old.sessions[0].id);
-      expect(mixed.rationale).toBe(fresh.rationale);
+      expect(mixed.reason).toEqual(fresh.reason);
       expect(keepStarted(old, fresh, new Set()).sessions).toEqual(fresh.sessions);
     });
 
@@ -160,8 +173,8 @@ describe('programme', () => {
   it('trouve la prochaine séance à faire', () => {
     const plan = generatePlan({ ...options, forms: measured, sessionsPerWeek: 2 });
     const first = new Set(plan.sessions[0].items.map((i) => i.id));
-    expect(nextSession(plan, new Set())?.title).toBe('Séance 1');
-    expect(nextSession(plan, first)?.title).toBe('Séance 2');
+    expect(nextSession(plan, new Set())?.id).toBe('p1-s1');
+    expect(nextSession(plan, first)?.id).toBe('p1-s2');
     expect(nextSession(plan, new Set(plan.sessions.flatMap((s) => s.items.map((i) => i.id))))).toBeNull();
   });
 
@@ -169,10 +182,10 @@ describe('programme', () => {
     const plan = generatePlan({ ...options, forms: measured, sessionsPerWeek: 2 });
     const video = plan.sessions[0].items.find((i) => i.kind === 'throw')!;
     const others = new Set(plan.sessions[0].items.filter((i) => i !== video).map((i) => i.id));
-    expect(nextSession(plan, others)?.title).toBe('Séance 1');
+    expect(nextSession(plan, others)?.id).toBe('p1-s1');
     const skipped = skipItem(plan, video.id);
-    expect(nextSession(skipped, others)?.title).toBe('Séance 2');
-    expect(nextSession(skipped, new Set())?.title).toBe('Séance 1');
+    expect(nextSession(skipped, others)?.id).toBe('p1-s2');
+    expect(nextSession(skipped, new Set())?.id).toBe('p1-s1');
     // Une séance où l'on a seulement passé un élément est commencée : elle ne change plus.
     const fresh = generatePlan({ ...options, planId: 'p2', forms: measured, sessionsPerWeek: 2 });
     expect(keepStarted(skipped, fresh, new Set()).sessions.map((s) => s.id)).toEqual(['p1-s1', 'p2-s2']);

@@ -8,15 +8,15 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { MiniBoard } from '@/components/board/mini-board';
 import { Appear } from '@/components/effects/appear';
 import { GoalHero } from '@/components/goal-hero';
+import { InstallCard } from '@/components/install-card';
 import { itemHref, PlanRows } from '@/components/plan-rows';
 import { UpdateCard } from '@/components/update-card';
 import { Button, Card, Row, Screen, StatRow, Text, Touch } from '@/components/ui';
 import { Spacing, Tones } from '@/constants/theme';
 import { asPlayed } from '@/domain/coaching/aims';
-import { isSettled, isStarted, nextSession, type Plan, type PlanItem } from '@/domain/coaching/plan';
-import { SKILL_LABELS } from '@/domain/darts/drills';
+import { describeReason, isSettled, isStarted, itemTitle, nextSession, type Plan, type PlanItem } from '@/domain/coaching/plan';
 import { recentAverage, type Session, skillStats } from '@/domain/darts/sessions';
-import { decimal, percent } from '@/domain/format';
+import { useTexts } from '@/hooks/use-language';
 import { useQuery } from '@/hooks/use-query';
 import { useTapGuard } from '@/hooks/use-tap-guard';
 import { useTheme } from '@/hooks/use-theme';
@@ -38,16 +38,17 @@ async function loadToday(db: SQLiteDatabase) {
 
 export default function TodayScreen() {
   const db = useSQLiteContext();
+  const t = useTexts();
   const { data, reload } = useQuery(loadToday);
 
   const settings = (
     <Link href="/settings" asChild>
-      <Touch accessibilityRole="button" accessibilityLabel="Profil" hitSlop={8} style={styles.profile}>
+      <Touch accessibilityRole="button" accessibilityLabel={t.today.profile} hitSlop={8} style={styles.profile}>
         <ProfileIcon />
       </Touch>
     </Link>
   );
-  if (!data) return <Screen tone="green" tabTitle="Aujourd’hui" headerRight={settings} />;
+  if (!data) return <Screen tone="green" tabTitle={t.screens.today} headerRight={settings} />;
 
   const { plan, done, sessions, goal, profileSaved } = data;
   const next = nextSession(plan, done);
@@ -60,39 +61,36 @@ export default function TodayScreen() {
   return (
     <Screen
       tone="green"
-      tabTitle="Aujourd’hui"
+      tabTitle={t.screens.today}
       headerRight={settings}
       hero={
         profileSaved || goal ? (
           <GoalHero goal={goal} sessions={sessions} />
         ) : (
           <>
-            <Text variant="title">Dis-moi comment tu joues</Text>
-            <Text color="textSecondary">
-              Ta main et ton niveau servent à analyser ton lancer et à construire ta semaine.
-            </Text>
+            <Text variant="title">{t.today.tellMe}</Text>
+            <Text color="textSecondary">{t.today.tellMeWhy}</Text>
             <Link href="/settings" asChild>
-              <Button title="Régler mon profil" />
+              <Button title={t.today.setProfile} />
             </Link>
           </>
         )
       }>
       <UpdateCard />
+      <InstallCard />
       {next && upcoming ? (
         <Appear>
           <Card>
             <View>
-              <Text variant="title">
-                {next.title} : {SKILL_LABELS[next.focus].toLowerCase()}
-              </Text>
-              <Text variant="caption">{items.reduce((n, i) => n + i.minutes, 0)} min environ</Text>
+              <Text variant="title">{t.plan.sessionOn(plan.sessions.indexOf(next) + 1, next.focus)}</Text>
+              <Text variant="caption">{t.today.about(items.reduce((n, i) => n + i.minutes, 0))}</Text>
             </View>
             <PlanRows items={items} sessions={sessions} done={done} />
             <Link href={itemHref(upcoming)} asChild>
               <Button
                 // Un seul bouton jaune à la fois : l'objectif ou le profil passent d'abord.
                 kind={goal ? 'primary' : 'secondary'}
-                title={isStarted(next, done) ? 'Continuer la séance' : 'Commencer la séance'}
+                title={isStarted(next, done) ? t.today.carryOn : t.today.start}
               />
             </Link>
             <SkipButton item={upcoming} onSkip={() => skipPlanItem(db, upcoming.id).then(reload)} />
@@ -100,19 +98,19 @@ export default function TodayScreen() {
         </Appear>
       ) : (
         <Card tone="black">
-          <Text variant="title">Semaine terminée</Text>
-          <Text color="textSecondary">Toutes tes séances sont faites. Le prochain programme arrive lundi.</Text>
+          <Text variant="title">{t.today.weekDone}</Text>
+          <Text color="textSecondary">{t.today.weekDoneText}</Text>
         </Card>
       )}
 
       <Appear order={1}>
         <Card tone="black">
-          <Text variant="heading">Ton niveau en ce moment</Text>
+          <Text variant="heading">{t.today.level}</Text>
           <StatRow
             stats={[
-              { label: 'Moyenne', value: orNone(average === null ? null : decimal(average)) },
-              { label: 'Doubles', value: orNone(stats.doubles && percent(stats.doubles.rate)) },
-              { label: 'Triples', value: orNone(stats.triples && percent(stats.triples.rate)) },
+              { label: t.averageLabel, value: orNone(average === null ? null : t.decimal(average)) },
+              { label: t.skills.doubles, value: orNone(stats.doubles && t.percent(stats.doubles.rate)) },
+              { label: t.skills.triples, value: orNone(stats.triples && t.percent(stats.triples.rate)) },
             ]}
           />
         </Card>
@@ -126,9 +124,10 @@ export default function TodayScreen() {
 }
 
 function SkipButton({ item, onSkip }: { item: PlanItem; onSkip: () => void }) {
+  const t = useTexts();
   // Sans lui, un double appui passerait aussi l'élément suivant.
   const tapCounts = useTapGuard(item.id);
-  return <Button kind="plain" title={`Passer « ${item.title} »`} onPress={() => tapCounts() && onSkip()} />;
+  return <Button kind="plain" title={t.today.skip(itemTitle(item, t))} onPress={() => tapCounts() && onSkip()} />;
 }
 
 /** Toutes les séances de la semaine. Chacune se déplie, pour les faire dans l'ordre qu'on veut. */
@@ -143,28 +142,29 @@ function WeekCard({
   done: ReadonlySet<string>;
   onRefresh: () => Promise<void>;
 }) {
+  const t = useTexts();
   const [open, setOpen] = useState<string | null>(null);
   const [refreshed, setRefreshed] = useState(false);
   return (
     <Card>
-      <Text variant="heading">Ma semaine</Text>
-      <Text variant="caption">{plan.rationale}</Text>
-      {plan.sessions.map((session) => {
-        const count = session.items.filter((i) => done.has(i.id)).length;
+      <Text variant="heading">{t.today.week}</Text>
+      {plan.reason && <Text variant="caption">{describeReason(plan.reason, t)}</Text>}
+      {plan.sessions.map((session, i) => {
+        const count = session.items.filter((item) => done.has(item.id)).length;
         return (
           <Fragment key={session.id}>
             <Row
               icon={<MiniBoard zone={session.focus} size={40} />}
-              title={session.title}
-              subtitle={SKILL_LABELS[session.focus]}
+              title={t.plan.session(i + 1)}
+              subtitle={t.skills[session.focus]}
               value={`${count}/${session.items.length}`}
-              done={session.items.every((i) => isSettled(i, done))}
+              done={session.items.every((item) => isSettled(item, done))}
               expanded={open === session.id}
               onPress={() => setOpen(open === session.id ? null : session.id)}
             />
             {open === session.id && (
               <View style={styles.items}>
-                <PlanRows items={session.items.map((i) => asPlayed(i, sessions))} sessions={sessions} done={done} />
+                <PlanRows items={session.items.map((item) => asPlayed(item, sessions))} sessions={sessions} done={done} />
               </View>
             )}
           </Fragment>
@@ -172,13 +172,13 @@ function WeekCard({
       })}
       {refreshed ? (
         <Text color="textSecondary" accessibilityLiveRegion="polite">
-          C’est fait. Les séances commencées n’ont pas changé.
+          {t.today.refreshed}
         </Text>
       ) : (
         plan.sessions.some((s) => !isStarted(s, done)) && (
           <Button
             kind="plain"
-            title="Refaire les séances à venir avec mes derniers résultats"
+            title={t.today.refresh}
             onPress={() => onRefresh().then(() => setRefreshed(true))}
           />
         )

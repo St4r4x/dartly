@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { suggestCheckout } from './checkout';
 import { countedZones, countQuestion, drillAtStep, drillProgress, DRILLS, getDrill } from './drills';
+import { fr } from '../i18n/fr';
 import { type Dart, dartLabel, dartScore, isValidDart, MISS } from './scoring';
 import { describeMatch, easySeries, matchRecord, metricSeries, recentAverage, type Session, skillStats } from './sessions';
 import { replayX01, x01Stats } from './x01';
@@ -107,8 +108,8 @@ describe('exercices', () => {
   it('élargit la zone des exercices faciles', () => {
     const [around, half, near, exact] = ['around-20', 'half-clock', 'near-doubles', 'finishing-doubles'].map((id) => getDrill(id)!);
     expect(countedZones(around, S(20))).toEqual([S(5), S(20), S(1)]);
-    expect(countQuestion(around, S(20))).toBe('Combien dans le 5, le 20 ou le 1 ?');
-    expect(countQuestion(near, D(16))).toBe('Combien dans le 16 ?');
+    expect(countQuestion(around, S(20), fr)).toBe('Combien dans le 5, le 20 ou le 1 ?');
+    expect(countQuestion(near, D(16), fr)).toBe('Combien dans le 16 ?');
     expect(countedZones(exact, D(16))).toEqual([D(16)]);
     // Avec les voisins, la petite horloge couvre toute la cible.
     const covered = half.targets.flatMap((target) => countedZones(half, target).map((z) => z.segment));
@@ -179,12 +180,12 @@ describe('statistiques', () => {
 
   it('résume une partie à plusieurs', () => {
     const player = (name: string, legs: number) => ({ name, legs, average: 50 });
-    expect(describeMatch({ players: [player('Moi', 2), player('Léa', 1)] })).toEqual({
+    expect(describeMatch({ players: [player('Moi', 2), player('Léa', 1)] }, fr)).toEqual({
       opponents: 'Léa',
       result: 'gagné 2 à 1',
     });
-    expect(describeMatch({ players: [player('Moi', 0), player('Léa', 1)] }).result).toBe('perdu');
-    expect(describeMatch({ players: [player('Moi', 1), player('Léa', 2), player('Sam', 0)] })).toEqual({
+    expect(describeMatch({ players: [player('Moi', 0), player('Léa', 1)] }, fr).result).toBe('perdu');
+    expect(describeMatch({ players: [player('Moi', 1), player('Léa', 2), player('Sam', 0)] }, fr)).toEqual({
       opponents: 'Léa et Sam',
       result: 'perdu',
     });

@@ -65,3 +65,6 @@ jobs:
           if grep -qE '^(src|assets|modules)/|^(app|package|package-lock)\.json$' "$RUNNER_TEMP/files"; then
             gh workflow run release.yml --ref main
           fi
+          if grep -qE '^(src|assets|public|scripts)/|^app\.config\.js$|^(app|package|package-lock)\.json$' "$RUNNER_TEMP/files"; then
+            gh workflow run web.yml --ref main
+          fi

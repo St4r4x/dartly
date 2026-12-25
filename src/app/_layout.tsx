@@ -9,18 +9,27 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
+import { backButton } from '@/components/back-button';
+import { DatabaseGate } from '@/components/database-gate';
 import { AppError, ScreenError } from '@/components/error-page';
+import { LanguageProvider } from '@/components/language-provider';
 import { LaunchScreen } from '@/components/launch-screen';
+import { SafeAreas } from '@/components/safe-areas';
 import { Fonts } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useTexts } from '@/hooks/use-language';
 import { useTheme } from '@/hooks/use-theme';
 import { DATABASE_NAME, migrate } from '@/storage/database';
 
 // L'écran natif reste en place jusqu'à ce que LaunchScreen soit prêt à prendre la suite.
 SplashScreen.preventAutoHideAsync();
 
-/** Une page qui échoue affiche ScreenError à sa place, sans fermer l'app. */
-export const unstable_settings = { screenErrorBoundary: ScreenError };
+export const unstable_settings = {
+  /** Une page qui échoue affiche ScreenError à sa place, sans fermer l'app. */
+  screenErrorBoundary: ScreenError,
+  /** Une page ouverte par son adresse garde un retour vers l'accueil. */
+  anchor: '(tabs)',
+};
 export { AppError as ErrorBoundary };
 
 export default function RootLayout() {
@@ -53,27 +62,40 @@ export default function RootLayout() {
       {/* Sans elles, Android garde des icônes blanches, illisibles sur le thème clair. */}
       <StatusBar style="auto" />
       <NavigationBar style="auto" />
-      <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate}>
-        <DatabaseReady onReady={setReady} />
-        <Stack screenOptions={{ headerBackTitle: 'Retour', headerShadowVisible: false }}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="x01" options={{ title: 'Partie' }} />
-          <Stack.Screen name="match" options={{ title: 'Partie' }} />
-          <Stack.Screen name="checkouts" options={{ title: 'Finitions' }} />
-          <Stack.Screen name="drill/[id]" options={{ title: 'Exercice' }} />
-          <Stack.Screen name="session/[id]" options={{ title: 'Partie' }} />
-          <Stack.Screen name="analysis/[id]" options={{ title: 'Analyse du lancer' }} />
-          <Stack.Screen name="goal" options={{ title: 'Mon objectif', presentation: 'modal' }} />
-          <Stack.Screen name="settings" options={{ title: 'Mon profil', presentation: 'modal' }} />
-        </Stack>
-      </SQLiteProvider>
+      <DatabaseGate>
+        <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate}>
+          <LanguageProvider>
+            <SafeAreas>
+              <Ready onReady={setReady} />
+              <Screens />
+            </SafeAreas>
+          </LanguageProvider>
+        </SQLiteProvider>
+      </DatabaseGate>
       {launching && <LaunchScreen ready={ready} onDone={() => setLaunching(false)} />}
     </ThemeProvider>
   );
 }
 
-/** SQLiteProvider n'affiche ses enfants qu'une fois la base ouverte et à jour. */
-function DatabaseReady({ onReady }: { onReady: (ready: boolean) => void }) {
+function Screens() {
+  const { drill, screens } = useTexts();
+  return (
+    <Stack screenOptions={{ headerBackTitle: screens.back, headerLeft: backButton, headerShadowVisible: false }}>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="x01" options={{ title: screens.game }} />
+      <Stack.Screen name="match" options={{ title: screens.game }} />
+      <Stack.Screen name="checkouts" options={{ title: screens.checkouts }} />
+      <Stack.Screen name="drill/[id]" options={{ title: drill }} />
+      <Stack.Screen name="session/[id]" options={{ title: screens.game }} />
+      <Stack.Screen name="analysis/[id]" options={{ title: screens.analysis }} />
+      <Stack.Screen name="goal" options={{ title: screens.goal, presentation: 'modal' }} />
+      <Stack.Screen name="settings" options={{ title: screens.profile, presentation: 'modal' }} />
+    </Stack>
+  );
+}
+
+/** Ne s'affiche qu'une fois la base ouverte et à jour, et la langue connue. */
+function Ready({ onReady }: { onReady: (ready: boolean) => void }) {
   useEffect(() => onReady(true), [onReady]);
   return null;
 }

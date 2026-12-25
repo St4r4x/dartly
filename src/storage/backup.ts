@@ -4,11 +4,6 @@ import { DATABASE_VERSION, migrate } from './database';
 
 export type BackupFailure = 'not-a-backup' | 'too-recent';
 
-export const BACKUP_FAILURE_TEXT: Record<BackupFailure, string> = {
-  'not-a-backup': 'Ce fichier n’est pas une sauvegarde Dartly.',
-  'too-recent': 'Cette sauvegarde vient d’une version plus récente. Mets l’app à jour, puis réessaie.',
-};
-
 export class BackupError extends Error {
   constructor(readonly reason: BackupFailure) {
     super(reason);

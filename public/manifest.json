@@ -1,0 +1,17 @@
+{
+  "id": "/dartly/",
+  "name": "Dartly",
+  "short_name": "Dartly",
+  "description": "Progresse aux fléchettes : programme d’entraînement, parties et suivi de tes progrès.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F1311",
+  "theme_color": "#0F1311",
+  "icons": [
+    { "src": "icons/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "icons/icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "icons/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}

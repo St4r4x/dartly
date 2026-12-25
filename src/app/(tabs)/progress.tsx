@@ -8,20 +8,13 @@ import { NumbersCard } from '@/components/numbers-card';
 import { Button, Card, Row, Screen, Segmented, StatRow, Text } from '@/components/ui';
 import { formatMetric, type Goal } from '@/domain/coaching/goal';
 import { easySeries, matchRecord, type Metric, metricSeries, type MetricPoint, type Session } from '@/domain/darts/sessions';
-import { decimal, percent, plural, shortDate } from '@/domain/format';
+import { useTexts } from '@/hooks/use-language';
 import { useQuery } from '@/hooks/use-query';
 import { getGoal } from '@/storage/goal';
 import { listDrillLogs, listSessions } from '@/storage/sessions';
 
 type ChartMetric = Metric | 'cricket';
 
-const METRICS: { value: ChartMetric; label: string; title: string }[] = [
-  { value: 'average', label: 'Moyenne', title: 'Moyenne sur 3 fléchettes' },
-  { value: 'doubles', label: 'Doubles', title: 'Réussite aux doubles' },
-  { value: 'triples', label: 'Triples', title: 'Réussite aux triples' },
-  { value: 'singles', label: 'Simples', title: 'Réussite aux simples' },
-  { value: 'cricket', label: 'Cricket', title: 'Touches par volée au Cricket' },
-];
 /** Sessions affichées au départ, puis ajoutées à chaque demande. */
 const HISTORY_PAGE = 30;
 
@@ -31,22 +24,28 @@ async function loadProgress(db: SQLiteDatabase) {
 }
 
 export default function ProgressScreen() {
+  const t = useTexts();
   const { data } = useQuery(loadProgress);
   const sessions = data?.sessions;
   const [metric, setMetric] = useState<ChartMetric>('average');
   const [shown, setShown] = useState(HISTORY_PAGE);
   const hasCricket = sessions?.some((s) => s.kind === 'cricket');
+  const metrics: { value: ChartMetric; label: string }[] = [
+    { value: 'average', label: t.averageLabel },
+    ...(['doubles', 'triples', 'singles'] as const).map((value) => ({ value, label: t.skills[value] })),
+    ...(hasCricket ? [{ value: 'cricket' as const, label: 'Cricket' }] : []),
+  ];
 
   return (
     <Screen
       tone="black"
-      tabTitle="Progrès"
+      tabTitle={t.screens.progress}
       hero={
         data && (
           <>
             <Segmented
-              label="Mesure"
-              options={METRICS.filter((m) => m.value !== 'cricket' || hasCricket)}
+              label={t.measure}
+              options={metrics}
               value={metric}
               onChange={setMetric}
             />
@@ -60,7 +59,7 @@ export default function ProgressScreen() {
         )
       }>
       {sessions?.length === 0 && (
-        <Text color="textSecondary">Tes parties et tes exercices s’ajouteront ici au fil des séances.</Text>
+        <Text color="textSecondary">{t.progress.empty}</Text>
       )}
       {data && (metric === 'average' || metric === 'cricket') && (
         <MatchesCard sessions={data.sessions} kind={metric === 'average' ? 'x01' : 'cricket'} />
@@ -68,12 +67,12 @@ export default function ProgressScreen() {
       {data && metric !== 'average' && metric !== 'cricket' && <NumbersCard key={metric} logs={data.logs} skill={metric} />}
       {sessions && sessions.length > 0 && (
         <Card>
-          <Text variant="heading">Historique</Text>
+          <Text variant="heading">{t.progress.history}</Text>
           {sessions.slice(0, shown).map((s) => (
-            <Row key={s.id} {...describeSession(s)} href={{ pathname: '/session/[id]', params: { id: s.id } }} />
+            <Row key={s.id} {...describeSession(s, t)} href={{ pathname: '/session/[id]', params: { id: s.id } }} />
           ))}
           {sessions.length > shown && (
-            <Button kind="plain" title="Voir les plus anciennes" onPress={() => setShown(shown + HISTORY_PAGE)} />
+            <Button kind="plain" title={t.progress.older} onPress={() => setShown(shown + HISTORY_PAGE)} />
           )}
         </Card>
       )}
@@ -83,16 +82,17 @@ export default function ProgressScreen() {
 
 /** Bilan des parties à plusieurs. Rien tant qu'il n'y en a pas. */
 function MatchesCard({ sessions, kind }: { sessions: Session[]; kind: 'x01' | 'cricket' }) {
+  const t = useTexts();
   const { played, won } = matchRecord(sessions, kind);
   if (played === 0) return null;
   return (
     <Card>
-      <Text variant="heading">{kind === 'cricket' ? 'Tes parties de Cricket' : 'Tes parties à plusieurs'}</Text>
+      <Text variant="heading">{kind === 'cricket' ? t.progress.cricketMatches : t.progress.matches}</Text>
       <StatRow
         stats={[
-          { label: played > 1 ? 'Jouées' : 'Jouée', value: String(played) },
-          { label: won > 1 ? 'Gagnées' : 'Gagnée', value: String(won) },
-          { label: 'Victoires', value: percent(won / played) },
+          { label: t.progress.played(played), value: String(played) },
+          { label: t.progress.won(won), value: String(won) },
+          { label: t.progress.winRate, value: t.percent(won / played) },
         ]}
       />
     </Card>
@@ -103,6 +103,7 @@ type ChartProps = { sessions: Session[]; metric: ChartMetric; goal: Goal | null 
 
 /** Courbe d'une mesure. Les exercices faciles ont la leur : leur zone est élargie, les réussites ne se comparent pas. */
 function MetricChart({ sessions, metric, goal }: ChartProps) {
+  const t = useTexts();
   const exact = metricSeries(sessions, metric);
   const easy = metric === 'average' || metric === 'cricket' ? [] : easySeries(sessions, metric);
   const [showEasy, setShowEasy] = useState(exact.length === 0 && easy.length > 0);
@@ -117,14 +118,12 @@ function MetricChart({ sessions, metric, goal }: ChartProps) {
         easy={showEasy}
       />
       {showEasy && (
-        <Text variant="caption">
-          Ici, la zone qui compte est plus large. Ces résultats n’entrent donc pas dans ton niveau ni dans ton objectif.
-        </Text>
+        <Text variant="caption">{t.progress.easyText}</Text>
       )}
       {canSwitch && (
         <Button
           kind="plain"
-          title={showEasy ? 'Voir les exercices moyens et difficiles' : 'Voir les exercices faciles'}
+          title={showEasy ? t.progress.showExact : t.progress.showEasy}
           onPress={() => setShowEasy(!showEasy)}
         />
       )}
@@ -143,29 +142,28 @@ function SeriesChart({
   goal: Goal | null;
   easy: boolean;
 }) {
+  const t = useTexts();
   const [active, setActive] = useState(series.length - 1);
-  const title = METRICS.find((m) => m.value === metric)!.title + (easy ? ', exercices faciles' : '');
+  const title = easy ? t.progress.easy(t.progress.titles[metric]) : t.progress.titles[metric];
 
   if (series.length === 0) {
     return (
       <View style={styles.empty}>
         <Text variant="heading">{title}</Text>
         <Text color="textSecondary">
-          {metric === 'average'
-            ? 'Termine une partie de 501 pour voir ta première mesure.'
-            : 'Termine un exercice moyen ou difficile de cette catégorie pour voir ta première mesure.'}
+          {metric === 'average' ? t.progress.noAverage : t.progress.noRate}
         </Text>
       </View>
     );
   }
 
   const isRate = metric !== 'average' && metric !== 'cricket';
-  const format = (v: number) => (isRate ? percent(v) : decimal(v));
+  const format = (v: number) => (isRate ? t.percent(v) : t.decimal(v));
   // Une session par cran : l'axe reste lisible même avec de longues pauses.
   const points: ChartPoint[] = series.map((p, i) => ({ x: i, y: p.value }));
   const { max, ticks } = scale(Math.max(goal?.target ?? 0, ...points.map((p) => p.y)), metric);
   const last = series.length - 1;
-  const xTicks = [...new Set([0, last])].map((i) => ({ x: i, label: shortDate(series[i].at) }));
+  const xTicks = [...new Set([0, last])].map((i) => ({ x: i, label: t.shortDate(series[i].at) }));
 
   return (
     <View>
@@ -175,19 +173,19 @@ function SeriesChart({
       <View style={styles.reading}>
         <Text variant="display">{format(series[active].value)}</Text>
         <Text color="textSecondary" style={styles.date}>
-          le {shortDate(series[active].at)}
+          {t.progress.on(t.shortDate(series[active].at))}
         </Text>
       </View>
       <LineChart
         points={points}
         yDomain={[0, max]}
         yTicks={ticks}
-        formatY={(v) => (isRate ? percent(v) : String(v).replace('.', ','))}
+        formatY={(v) => (isRate ? t.percent(v) : t.decimal(v, Number.isInteger(v) ? 0 : 1))}
         xTicks={xTicks}
-        goal={goal ? { y: goal.target, label: `Objectif ${formatMetric(goal.metric, goal.target)}` } : undefined}
+        goal={goal ? { y: goal.target, label: t.goal.chartLabel(formatMetric(goal.metric, goal.target, t)) } : undefined}
         activeIndex={active}
         onActiveIndexChange={setActive}
-        accessibilityLabel={`${title}, ${plural(series.length, 'session')}`}
+        accessibilityLabel={t.progress.chart(title, series.length)}
       />
     </View>
   );

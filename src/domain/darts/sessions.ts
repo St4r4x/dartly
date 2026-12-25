@@ -1,4 +1,4 @@
-import { listNames } from '../format';
+import type { Texts } from '../i18n';
 import { type Drill, getDrill, type Skill } from './drills';
 
 type SessionBase = {
@@ -51,13 +51,10 @@ export function matchRecord(sessions: readonly Session[], kind: 'x01' | 'cricket
 }
 
 /** « Léa et Sam », « gagné 2 à 1 ». Le score n'est utile qu'à deux joueurs et en plusieurs manches. */
-export function describeMatch(match: MatchResult): { opponents: string; result: string } {
+export function describeMatch(match: MatchResult, t: Texts): { opponents: string; result: string } {
   const [me, ...others] = match.players;
-  const score = others.length === 1 && me.legs + others[0].legs > 1 ? ` ${me.legs} à ${others[0].legs}` : '';
-  return {
-    opponents: listNames(others.map((p) => p.name)),
-    result: (isWon(match) ? 'gagné' : 'perdu') + score,
-  };
+  const score = others.length === 1 && me.legs + others[0].legs > 1 ? ([me.legs, others[0].legs] as const) : null;
+  return { opponents: t.list(others.map((p) => p.name)), result: t.session.result(isWon(match), score) };
 }
 
 export type SkillStat = { rate: number; darts: number };

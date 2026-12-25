@@ -20,9 +20,10 @@ import { suggestCheckout } from '@/domain/darts/checkout';
 import { type Dart, dartLabel } from '@/domain/darts/scoring';
 import { type SoloRun, x01RunId } from '@/domain/darts/solo-run';
 import { replayX01, throwDart, x01Stats } from '@/domain/darts/x01';
-import { decimal, percent } from '@/domain/format';
+import type { Texts } from '@/domain/i18n';
 import { useCompact } from '@/hooks/use-compact';
 import { useNextItem } from '@/hooks/use-next-item';
+import { useTexts } from '@/hooks/use-language';
 import { useQuery } from '@/hooks/use-query';
 import { useSaveSession } from '@/hooks/use-save-session';
 import { useSoloRun } from '@/hooks/use-solo-run';
@@ -39,6 +40,7 @@ export default function X01Screen() {
 }
 
 function X01Game({ start, run }: { start: number; run: SoloRun }) {
+  const t = useTexts();
   const { list: darts, add, undo } = useSoloRun<Dart>(run);
   const { save, saving } = useSaveSession(run.planItemId);
   const next = useNextItem(run.planItemId);
@@ -56,7 +58,7 @@ function X01Game({ start, run }: { start: number; run: SoloRun }) {
   const play = (dart: Dart) => {
     const after = throwDart(game, dart);
     const visit = after.visits.length > game.visits.length && !after.finished ? after.visits.at(-1)! : null;
-    const content = visit && x01Callout(visit);
+    const content = visit && x01Callout(visit, t);
     if (content) show(content);
     if (visit?.bust) haptics.fail();
     else if (content) haptics.success();
@@ -72,26 +74,24 @@ function X01Game({ start, run }: { start: number; run: SoloRun }) {
         hero={
           <ResultHero
             value={String(stats.darts)}
-            title={`fléchettes pour finir ${start}`}
-            subtitle={`Sortie sur ${dartLabel(darts[darts.length - 1])}`}
+            title={t.x01.toFinish(start)}
+            subtitle={t.x01.outOn(dartLabel(darts[darts.length - 1]))}
           />
         }>
         <Card>
           <StatRow
             stats={[
-              { label: 'Moyenne', value: decimal(stats.average) },
-              { label: '9 premières', value: stats.first9 === null ? '–' : decimal(stats.first9) },
-              { label: 'Sortie', value: percent(stats.checkoutRate ?? 0) },
+              { label: t.averageLabel, value: t.decimal(stats.average) },
+              { label: t.x01.firstNine, value: stats.first9 === null ? '–' : t.decimal(stats.first9) },
+              { label: t.x01.checkout, value: t.percent(stats.checkoutRate ?? 0) },
             ]}
           />
           {aim !== null && (
-            <Text>
-              {stats.average >= aim ? `Objectif atteint : tu visais ${aim} de moyenne.` : `Tu visais ${aim} de moyenne.`}
-            </Text>
+            <Text>{stats.average >= aim ? t.x01.aimReached(aim) : t.x01.aimMissed(aim)}</Text>
           )}
         </Card>
         <SaveButtons
-          title="Enregistrer la partie"
+          title={t.x01.save}
           next={next}
           saving={saving}
           onSave={(onSaved) =>
@@ -108,7 +108,7 @@ function X01Game({ start, run }: { start: number; run: SoloRun }) {
             )
           }
         />
-        <Button kind="plain" title="Corriger la dernière fléchette" onPress={undo} disabled={saving} />
+        <Button kind="plain" title={t.x01.fixLast} onPress={undo} disabled={saving} />
       </Screen>
     );
   }
@@ -120,19 +120,19 @@ function X01Game({ start, run }: { start: number; run: SoloRun }) {
       hero={
         <>
           <View style={styles.board}>
-            <View accessible accessibilityLabel={`Reste ${game.remaining}`} style={styles.score}>
+            <View accessible accessibilityLabel={t.x01.remaining(game.remaining)} style={styles.score}>
               <RollingNumber value={game.remaining} size={compact ? 104 : 148} color="#FFFFFF" />
             </View>
             <View style={styles.stats}>
-              <Stat label="Moyenne" value={decimal(stats.average)} />
-              {!compact && <Stat label="Meilleure volée" value={lastVisit ? String(stats.best) : '–'} />}
+              <Stat label={t.averageLabel} value={t.decimal(stats.average)} />
+              {!compact && <Stat label={t.x01.best} value={lastVisit ? String(stats.best) : '–'} />}
             </View>
           </View>
           <View style={styles.advice}>
             {checkout ? (
               <CheckoutPath darts={checkout} />
             ) : (
-              <Text color="textSecondary">{hint(lastVisit, stats.darts, aim)}</Text>
+              <Text color="textSecondary">{hint(lastVisit, stats.darts, aim, t)}</Text>
             )}
           </View>
           <VisitSlots darts={game.current} previous={lastVisit?.darts} total />
@@ -144,11 +144,15 @@ function X01Game({ start, run }: { start: number; run: SoloRun }) {
   );
 }
 
-function hint(lastVisit: { bust: boolean; scored: number } | undefined, darts: number, aim: number | null): string {
-  if (lastVisit?.bust) return 'Volée annulée : trop de points';
-  if (lastVisit) return `Volée précédente : ${lastVisit.scored}`;
-  if (darts > 0) return 'Première volée';
-  return aim === null ? 'À toi de jouer' : `À toi de jouer, vise ${aim} de moyenne`;
+function hint(
+  lastVisit: { bust: boolean; scored: number } | undefined,
+  darts: number,
+  aim: number | null,
+  { x01 }: Texts,
+): string {
+  if (lastVisit) return lastVisit.bust ? x01.busted : x01.lastVisit(lastVisit.scored);
+  if (darts > 0) return x01.firstVisit;
+  return aim === null ? x01.yourTurn : x01.yourTurnAim(aim);
 }
 
 const styles = StyleSheet.create({

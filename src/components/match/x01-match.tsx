@@ -12,9 +12,9 @@ import { Screen, Text } from '@/components/ui';
 import { VisitSlots } from '@/components/visit-slots';
 import { Board, Radius, Spacing, Tones } from '@/constants/theme';
 import { suggestCheckout } from '@/domain/darts/checkout';
-import { legStarter, playerLegs, replayMatch, x01PlayerStats, x01Rules } from '@/domain/darts/match';
+import { displayNames, legStarter, playerLegs, replayMatch, x01PlayerStats, x01Rules } from '@/domain/darts/match';
 import type { Dart } from '@/domain/darts/scoring';
-import { decimal, plural } from '@/domain/format';
+import { useTexts } from '@/hooks/use-language';
 import { useMatchDarts } from '@/hooks/use-match-darts';
 import { useSaveSession } from '@/hooks/use-save-session';
 import { useCompact } from '@/hooks/use-compact';
@@ -26,7 +26,9 @@ import { announce } from './announce';
 import { MatchEnd } from './match-end';
 
 export function X01Match({ initial, onRematch }: { initial: OngoingMatch; onRematch: (starter: number) => void }) {
-  const { names, setup, start } = initial;
+  const t = useTexts();
+  const { setup, start } = initial;
+  const names = displayNames(initial.names, t);
   const { darts, play, undo } = useMatchDarts(initial);
   const { save, saving } = useSaveSession(null);
   const { callout, show } = useCallout();
@@ -50,8 +52,8 @@ export function X01Match({ initial, onRematch }: { initial: OngoingMatch; onRema
         winner={match.winner}
         nextStarter={nextStarter}
         results={stats.map((s, i) => ({
-          subtitle: `${plural(match.wins[i], 'manche')}, meilleure volée ${s.best}`,
-          value: `Moy. ${decimal(s.average)}`,
+          subtitle: t.match.legsAndBest(t.legs(match.wins[i]), s.best),
+          value: t.match.shortAverage(s.average),
         }))}
         saving={saving}
         onUndo={undo}
@@ -62,7 +64,7 @@ export function X01Match({ initial, onRematch }: { initial: OngoingMatch; onRema
   }
 
   const throwOne = (dart: Dart) => {
-    const content = matchCallout(match, replay([...darts, dart]), names, x01Callout);
+    const content = matchCallout(match, replay([...darts, dart]), names, x01Callout, t);
     if (content) show(content);
     if (content?.title === 'Bust') haptics.fail();
     else if (content) haptics.success();
@@ -97,7 +99,7 @@ export function X01Match({ initial, onRematch }: { initial: OngoingMatch; onRema
               <CheckoutPath darts={checkout} />
             ) : (
               <Text color="textSecondary">
-                {announce(match, names, (v) => (v.bust ? 'volée annulée' : plural(v.scored, 'point')))}
+                {announce(match, names, (v) => (v.bust ? t.match.busted : t.points(v.scored)), t)}
               </Text>
             )}
           </View>
@@ -128,8 +130,9 @@ function PlayerScore({
   /** null quand la partie se joue en une manche. */
   legs: number | null;
 }) {
+  const t = useTexts();
   const theme = active ? Tones.green : Tones.black;
-  const won = legs === null ? '' : plural(legs, 'manche');
+  const won = legs === null ? '' : t.legs(legs);
   const compact = useCompact();
   const slide = { transitionDuration: useDuration()(280), transitionTimingFunction: 'ease-out' } as const;
   const size = crowded ? 52 : compact ? 64 : 84;
@@ -137,7 +140,7 @@ function PlayerScore({
     <ToneContext value={theme}>
       <Animated.View
         accessible
-        accessibilityLabel={`${name}, reste ${remaining}, moyenne ${decimal(average)}${won && `, ${won}`}`}
+        accessibilityLabel={`${t.match.status(name, remaining, average)}${won && `, ${won}`}`}
         accessibilityState={{ selected: active }}
         style={[
           styles.player,
@@ -157,7 +160,7 @@ function PlayerScore({
           <RollingNumber value={remaining} size={size} color={theme.text} />
         </Animated.View>
         <Text variant="caption" numberOfLines={1}>
-          Moy. {decimal(average)}
+          {t.match.shortAverage(average)}
         </Text>
         {won !== '' && (
           <Text variant="caption" numberOfLines={1}>

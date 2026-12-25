@@ -7,6 +7,7 @@ import { newerRelease, type Release } from '@/domain/release';
 
 const LATEST_URL = 'https://api.github.com/repos/St4r4x/dartly/releases/latest';
 export const DOWNLOAD_PAGE = 'https://github.com/St4r4x/dartly/releases/latest';
+export const APK_URL = `${DOWNLOAD_PAGE}/download/dartly.apk`;
 const TIMEOUT_MS = 10_000;
 /** Laisse l'installateur d'Android lire le fichier (Intent.FLAG_GRANT_READ_URI_PERMISSION). */
 const GRANT_READ = 1;

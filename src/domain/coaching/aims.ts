@@ -59,7 +59,7 @@ export function averageAim(history: readonly Session[]): number | null {
 export function asPlayed(item: PlanItem, sessions: readonly Session[]): PlanItem {
   const played = sessions.find((s) => s.planItemId === item.id);
   const drill = played?.kind === 'drill' ? getDrill(played.drillId) : undefined;
-  return drill ? { ...item, drillId: drill.id, title: drill.name, minutes: drill.minutes } : item;
+  return drill ? { ...item, drillId: drill.id, minutes: drill.minutes } : item;
 }
 
 export type ItemAim = {

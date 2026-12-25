@@ -4,16 +4,12 @@ import { StyleSheet, View } from 'react-native';
 import { Spacing } from '@/constants/theme';
 import { type Dart, dartLabel, MISS, type Multiplier } from '@/domain/darts/scoring';
 import { useTapGuard } from '@/hooks/use-tap-guard';
+import { useTexts } from '@/hooks/use-language';
 import { useTheme } from '@/hooks/use-theme';
 
 import { zoneColors } from './board/geometry';
 import { Key, Segmented } from './ui';
 
-const MULTIPLIERS = [
-  { value: 1, label: 'Simple' },
-  { value: 2, label: 'Double' },
-  { value: 3, label: 'Triple' },
-] as const;
 
 const ROWS = [0, 1, 2, 3].map((row) => Array.from({ length: 5 }, (_, i) => 20 - row * 5 - i));
 
@@ -30,6 +26,7 @@ type Props = {
  * Le multiplicateur revient à « Simple » après chaque appui.
  */
 export function DartPad({ onDart, onUndo, canUndo, submit }: Props) {
+  const { pad, undo } = useTexts();
   const theme = useTheme();
   const [multiplier, setMultiplier] = useState<Multiplier>(1);
   const tapCounts = useTapGuard();
@@ -42,7 +39,16 @@ export function DartPad({ onDart, onUndo, canUndo, submit }: Props) {
 
   return (
     <View style={styles.pad}>
-      <Segmented label="Multiplicateur" options={MULTIPLIERS} value={multiplier} onChange={setMultiplier} />
+      <Segmented
+        label={pad.multiplier}
+        options={[
+          { value: 1, label: pad.single },
+          { value: 2, label: pad.double },
+          { value: 3, label: pad.triple },
+        ]}
+        value={multiplier}
+        onChange={setMultiplier}
+      />
       {ROWS.map((row) => (
         <View key={row[0]} style={styles.row}>
           {row.map((segment) => (
@@ -57,8 +63,8 @@ export function DartPad({ onDart, onUndo, canUndo, submit }: Props) {
       ))}
       <View style={styles.row}>
         <Key label={dartLabel(bull)} colors={zoneColors(bull)} disabled={multiplier === 3} onPress={() => press(bull)} />
-        {!submit && <Key label="Raté" onPress={() => press(MISS)} />}
-        <Key label="Annuler" quiet disabled={!canUndo} onPress={onUndo} />
+        {!submit && <Key label={pad.miss} onPress={() => press(MISS)} />}
+        <Key label={undo} quiet disabled={!canUndo} onPress={onUndo} />
         {submit && (
           <Key
             label={submit.label}

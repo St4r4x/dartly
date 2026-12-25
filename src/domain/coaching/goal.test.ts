@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { getDrill } from '../darts/drills';
 import type { Session } from '../darts/sessions';
+import { en } from '../i18n/en';
+import { fr } from '../i18n/fr';
 import { AIM_CHANCE, asPlayed, averageAim, drillAim, drillRecord, itemAim } from './aims';
 import { describeGoal, type Goal, goalProgress, setGoal, suggestTarget, targetOptions } from './goal';
 import type { PlanItem } from './plan';
@@ -37,9 +39,11 @@ describe('choix de la cible', () => {
     expect(suggestTarget('doubles', 0.7, 'advanced')).toBeNull();
   });
 
-  it('se décrit en français', () => {
-    expect(describeGoal({ metric: 'average', target: 50 })).toBe('50 de moyenne');
-    expect(describeGoal({ metric: 'doubles', target: 0.25 })).toBe('25 % aux doubles');
+  it('se décrit dans les deux langues', () => {
+    expect(describeGoal({ metric: 'average', target: 50 }, fr)).toBe('50 de moyenne');
+    expect(describeGoal({ metric: 'doubles', target: 0.25 }, fr)).toBe('25 % aux doubles');
+    expect(describeGoal({ metric: 'average', target: 50 }, en)).toBe('50 average');
+    expect(describeGoal({ metric: 'triples', target: 0.25 }, en)).toBe('25% on trebles');
   });
 });
 
@@ -140,21 +144,21 @@ describe('barre à battre', () => {
   });
 
   it('garde pour un élément fait la barre d’avant l’essai', () => {
-    const item: PlanItem = { id: 'p-1', kind: 'drill', drillId: 't20-series', title: '', minutes: 8 };
+    const item: PlanItem = { id: 'p-1', kind: 'drill', drillId: 't20-series', minutes: 8 };
     const before = [drill('t20-series', 5)] as const;
     expect(itemAim(item, history(...before))).toEqual({ unit: 'hits', aim: 4, result: null, darts: 30 });
     const after = history(...before, drill('t20-series', 9, 30, 'p-1'), drill('t20-series', 20));
     expect(itemAim(item, after)).toEqual({ unit: 'hits', aim: 4, result: 9, darts: 30 });
-    const x01: PlanItem = { id: 'p-2', kind: 'x01', title: '', minutes: 10 };
+    const x01: PlanItem = { id: 'p-2', kind: 'x01', minutes: 10 };
     expect(itemAim(x01, history(game(40), game(47.5, 'p-2')))).toMatchObject({ aim: 38, result: 47.5 });
-    expect(itemAim({ id: 'p-3', kind: 'throw', title: '', minutes: 5 }, after)).toBeNull();
+    expect(itemAim({ id: 'p-3', kind: 'throw', minutes: 5 }, after)).toBeNull();
   });
 
   it('retient la version vraiment jouée d’un élément du programme', () => {
-    const item: PlanItem = { id: 'p-1', kind: 'drill', drillId: 't20-series', title: 'Série au triple 20', minutes: 8 };
+    const item: PlanItem = { id: 'p-1', kind: 'drill', drillId: 't20-series', minutes: 8 };
     expect(asPlayed(item, [])).toBe(item);
     const played = asPlayed(item, history(drill('near-triples', 12, 27, 'p-1')));
-    expect(played).toMatchObject({ drillId: 'near-triples', title: 'Approche des triples' });
+    expect(played).toMatchObject({ drillId: 'near-triples' });
     expect(itemAim(played, history(drill('near-triples', 12, 27, 'p-1')))).toMatchObject({ result: 12, darts: 27 });
   });
 });

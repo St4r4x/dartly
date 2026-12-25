@@ -10,18 +10,21 @@ import { Spacing, type ThemeColor } from '@/constants/theme';
 import type { ThrowCoaching } from '@/domain/coaching/contract';
 import { getDrill } from '@/domain/darts/drills';
 import { recentAverage, skillStats } from '@/domain/darts/sessions';
+import type { Texts } from '@/domain/i18n';
 import { analyzeThrows } from '@/domain/throw/analyze';
-import { type Finding, type FindingLevel, throwFindings, WARNING_TEXT } from '@/domain/throw/findings';
+import { type Finding, type FindingLevel, throwFindings } from '@/domain/throw/findings';
 import { sampleSequence } from '@/domain/throw/sample';
 import type { ThrowAnalysis, ThrowMetrics } from '@/domain/throw/types';
+import { useLanguage, useTexts } from '@/hooks/use-language';
 import { useQuery } from '@/hooks/use-query';
-import { COACH_FAILURE_TEXT, CoachError, isCoachConfigured, requestThrowCoaching } from '@/services/coach';
+import { CoachError, type CoachFailure, isCoachConfigured, requestThrowCoaching } from '@/services/coach';
 import { getAnalysis, saveCoaching, type StoredAnalysis } from '@/storage/analyses';
 import { getProfile } from '@/storage/profile';
 import { listSessions } from '@/storage/sessions';
 
 export default function AnalysisScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const t = useTexts();
   const { data } = useQuery(
     useCallback(
       async (db: SQLiteDatabase): Promise<StoredAnalysis | 'demo' | null> =>
@@ -34,7 +37,7 @@ export default function AnalysisScreen() {
   if (data === null) {
     return (
       <Screen tone="sisal">
-        <Text>Cette analyse n’existe plus.</Text>
+        <Text>{t.analysis.unknown}</Text>
       </Screen>
     );
   }
@@ -47,6 +50,7 @@ export default function AnalysisScreen() {
 }
 
 function Demo() {
+  const t = useTexts();
   const [analysis] = useState(() => {
     const sequence = sampleSequence({ throws: 3, noise: 2, elbowDrift: 45, angleSpread: 4, forwardMs: 130 });
     const result = analyzeThrows(sequence, 'right');
@@ -56,29 +60,24 @@ function Demo() {
   return (
     <Report analysis={analysis}>
       <Card tone="black">
-        <Text variant="heading">Exemple simulé</Text>
-        <Text color="textSecondary">
-          Ce joueur n’existe pas. Ses mouvements sont générés pour montrer à quoi ressemble une analyse.
-        </Text>
+        <Text variant="heading">{t.analysis.demo}</Text>
+        <Text color="textSecondary">{t.analysis.demoText}</Text>
       </Card>
     </Report>
   );
 }
 
-const MOMENTS = [
-  { value: 'cocked', label: 'Armé' },
-  { value: 'release', label: 'Lâcher' },
-  { value: 'end', label: 'Fin du geste' },
-] as const;
+const MOMENTS = ['cocked', 'release', 'end'] as const;
 
 /** Le geste en haut, les constats dessous, puis `children`. */
 function Report({ analysis, children }: { analysis: ThrowAnalysis; children: ReactNode }) {
+  const t = useTexts();
   const [throwIndex, setThrowIndex] = useState(0);
   const selected = analysis.throws[throwIndex];
   const [frame, setFrame] = useState(selected.keyframes.release);
 
   const { clip, keyframes } = selected;
-  const moment = MOMENTS.find((m) => keyframes[m.value] === frame)?.value;
+  const moment = MOMENTS.find((m) => keyframes[m] === frame);
   const angleCurve = (i: number) => analysis.throws[i].clip.map((f) => ({ x: f.t, y: f.elbowAngle }));
   const others = analysis.throws.map((_, i) => i).filter((i) => i !== throwIndex);
 
@@ -89,8 +88,8 @@ function Report({ analysis, children }: { analysis: ThrowAnalysis; children: Rea
         <>
         {analysis.throws.length > 1 && (
           <Segmented
-            label="Lancer affiché"
-            options={analysis.throws.map((_, i) => ({ value: i, label: `Lancer ${i + 1}` }))}
+            label={t.analysis.throwLabel}
+            options={analysis.throws.map((_, i) => ({ value: i, label: t.analysis.throwNumber(i + 1) }))}
             value={throwIndex}
             onChange={(i) => {
               setThrowIndex(i);
@@ -100,17 +99,20 @@ function Report({ analysis, children }: { analysis: ThrowAnalysis; children: Rea
         )}
         <SkeletonView clip={clip} index={frame} hand={analysis.hand} />
         <Segmented
-          label="Moment du geste"
-          options={MOMENTS}
+          label={t.analysis.momentLabel}
+          options={MOMENTS.map((value) => ({ value, label: t.analysis.moments[value] }))}
           // Entre deux moments clés, aucune option n'est cochée.
-          value={moment as (typeof MOMENTS)[number]['value']}
+          value={moment as (typeof MOMENTS)[number]}
           onChange={(m) => setFrame(keyframes[m])}
         />
         <View>
-          <Text variant="strong">Angle du coude : {Math.round(clip[frame].elbowAngle)}°</Text>
+          <Text variant="strong">{t.analysis.elbowAngle(Math.round(clip[frame].elbowAngle))}</Text>
           <Text variant="caption">
-            {frameTime(clip[frame].t)}.{others.length > 0 && ' En gris, les autres lancers.'} Glisse le doigt sur la
-            courbe pour revoir le geste.
+            {[
+              `${frameTime(clip[frame].t, t)}.`,
+              ...(others.length > 0 ? [t.analysis.others] : []),
+              t.analysis.slide,
+            ].join(' ')}
           </Text>
         </View>
         <LineChart
@@ -124,87 +126,86 @@ function Report({ analysis, children }: { analysis: ThrowAnalysis; children: Rea
             { x: -200, label: '−200' },
             { x: 200, label: '+200 ms' },
           ]}
-          marker={{ x: 0, label: 'Lâcher' }}
+          marker={{ x: 0, label: t.analysis.moments.release }}
           activeIndex={frame}
           onActiveIndexChange={setFrame}
-          accessibilityLabel="Angle du coude au fil du geste"
+          accessibilityLabel={t.analysis.chart}
         />
         </>
       }>
       {analysis.warnings.map((w) => (
         <Text key={w} color="warn">
-          {WARNING_TEXT[w]}
+          {t.analysis.warnings[w]}
         </Text>
       ))}
 
       <Card>
-        <Text variant="heading">Ce que je vois</Text>
+        <Text variant="heading">{t.analysis.findingsTitle}</Text>
         {throwFindings(analysis).map((f) => (
           <FindingRow key={f.id} finding={f} />
         ))}
       </Card>
 
       <Card>
-        <Text variant="heading">Mesures moyennes</Text>
-        {METRIC_ROWS.map(({ key, label, format }) => (
-          <Row key={key} title={label} value={format(analysis.mean[key])} />
+        <Text variant="heading">{t.analysis.metricsTitle}</Text>
+        {METRIC_ROWS.map(({ key, format }) => (
+          <Row key={key} title={t.analysis.metrics[key]} value={format(analysis.mean[key], t)} />
         ))}
-        {analysis.consistency && <Row title="Régularité" value={`${analysis.consistency.score}/100`} />}
-        <Text variant="caption">
-          Les déplacements du coude et de l’épaule sont en % de la longueur de l’avant-bras. Le lâcher est estimé au moment où le poignet va le plus vite. Les doigts et la fléchette ne sont pas suivis.
-        </Text>
+        {analysis.consistency && <Row title={t.analysis.consistency} value={`${analysis.consistency.score}/100`} />}
+        <Text variant="caption">{t.analysis.metricsText}</Text>
       </Card>
       {children}
     </Screen>
   );
 }
 
-function frameTime(t: number): string {
-  if (t === 0) return 'Au lâcher';
-  return `${Math.abs(t)} ms ${t < 0 ? 'avant' : 'après'} le lâcher`;
-}
+const frameTime = (ms: number, t: Texts) => (ms === 0 ? t.analysis.atRelease : t.analysis.aroundRelease(ms));
 
 const degrees = (v: number) => `${Math.round(v)}°`;
 const milliseconds = (v: number) => `${Math.round(v)} ms`;
-const forearmShare = (v: number) => `${Math.round(v)} %`;
+const forearmShare = (v: number, t: Texts) => t.percent(v / 100);
 
-const METRIC_ROWS: { key: keyof ThrowMetrics; label: string; format: (v: number) => string }[] = [
-  { key: 'backswingMs', label: 'Durée de l’armé', format: milliseconds },
-  { key: 'forwardMs', label: 'Armé → lâcher', format: milliseconds },
-  { key: 'cockedAngle', label: 'Coude à l’armé', format: degrees },
-  { key: 'releaseAngle', label: 'Coude au lâcher', format: degrees },
-  { key: 'followThroughAngle', label: 'Coude en fin de geste', format: degrees },
-  { key: 'peakElbowSpeed', label: 'Vitesse du coude', format: (v) => `${Math.round(v / 10) * 10} °/s` },
-  { key: 'elbowDrift', label: 'Coude avant le lâcher', format: forearmShare },
-  { key: 'bodySway', label: 'Épaule avant le lâcher', format: forearmShare },
+const METRIC_ROWS: { key: keyof ThrowMetrics; format: (v: number, t: Texts) => string }[] = [
+  { key: 'backswingMs', format: milliseconds },
+  { key: 'forwardMs', format: milliseconds },
+  { key: 'cockedAngle', format: degrees },
+  { key: 'releaseAngle', format: degrees },
+  { key: 'followThroughAngle', format: degrees },
+  { key: 'peakElbowSpeed', format: (v) => `${Math.round(v / 10) * 10} °/s` },
+  { key: 'elbowDrift', format: forearmShare },
+  { key: 'bodySway', format: forearmShare },
 ];
 
-const LEVEL_STYLE: Record<FindingLevel, { icon: string; label: string; color: ThemeColor }> = {
-  good: { icon: '✓', label: 'Bien', color: 'accent' },
-  watch: { icon: '!', label: 'À surveiller', color: 'warn' },
-  fix: { icon: '✕', label: 'À corriger', color: 'danger' },
+const LEVEL_STYLE: Record<FindingLevel, { icon: string; color: ThemeColor }> = {
+  good: { icon: '✓', color: 'accent' },
+  watch: { icon: '!', color: 'warn' },
+  fix: { icon: '✕', color: 'danger' },
 };
 
 function FindingRow({ finding }: { finding: Finding }) {
-  const { icon, label, color } = LEVEL_STYLE[finding.level];
+  const t = useTexts();
+  const { icon, color } = LEVEL_STYLE[finding.level];
+  const [title, detail] = t.analysis.findings[finding.id][finding.level];
   return (
     <View style={styles.finding}>
-      <Text variant="heading" color={color} style={styles.icon} accessibilityLabel={label}>
+      <Text variant="heading" color={color} style={styles.icon} accessibilityLabel={t.analysis.findingLevels[finding.level]}>
         {icon}
       </Text>
       <View style={styles.findingText}>
-        <Text variant="strong">{finding.title}</Text>
-        <Text color="textSecondary">{finding.detail}</Text>
+        <Text variant="strong">{title}</Text>
+        <Text color="textSecondary">{detail(finding.value)}</Text>
       </View>
     </View>
   );
 }
 
 function CoachCard({ stored }: { stored: StoredAnalysis }) {
+  const t = useTexts();
+  const { language } = useLanguage();
   const db = useSQLiteContext();
   const [coaching, setCoaching] = useState(stored.coaching);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CoachFailure | null>(null);
 
   const ask = async () => {
     setLoading(true);
@@ -214,6 +215,7 @@ function CoachCard({ stored }: { stored: StoredAnalysis }) {
       const [{ profile }, sessions] = [await getProfile(db), await listSessions(db)];
       const stats = skillStats(sessions);
       const advice = await requestThrowCoaching({
+        language,
         hand: analysis.hand,
         level: profile.level,
         throwCount: analysis.throws.length,
@@ -233,7 +235,7 @@ function CoachCard({ stored }: { stored: StoredAnalysis }) {
       setCoaching(advice);
     } catch (e) {
       if (!(e instanceof CoachError)) console.error('Coaching request failed', e);
-      setError(COACH_FAILURE_TEXT[e instanceof CoachError ? e.reason : 'unavailable']);
+      setError(e instanceof CoachError ? e.reason : 'unavailable');
     } finally {
       setLoading(false);
     }
@@ -242,24 +244,25 @@ function CoachCard({ stored }: { stored: StoredAnalysis }) {
   if (coaching) return <Advice coaching={coaching} />;
   return (
     <Card>
-      <Text variant="heading">Avis du coach IA</Text>
+      <Text variant="heading">{t.analysis.coach}</Text>
       {isCoachConfigured ? (
         <>
-          <Text>Seules les mesures ci-dessus et tes statistiques sont envoyées. La vidéo reste sur ton téléphone.</Text>
-          {error && <Text color="danger">{error}</Text>}
-          {loading ? <ActivityIndicator /> : <Button title="Demander un avis" onPress={ask} />}
+          <Text>{t.analysis.coachText}</Text>
+          {error && <Text color="danger">{t.analysis.coachFailures[error]}</Text>}
+          {loading ? <ActivityIndicator /> : <Button title={t.analysis.askCoach} onPress={ask} />}
         </>
       ) : (
-        <Text color="textSecondary">Le serveur du coach n’est pas configuré dans cette version de l’app.</Text>
+        <Text color="textSecondary">{t.analysis.noCoach}</Text>
       )}
     </Card>
   );
 }
 
 function Advice({ coaching }: { coaching: ThrowCoaching }) {
+  const t = useTexts();
   return (
     <Card>
-      <Text variant="heading">Avis du coach IA</Text>
+      <Text variant="heading">{t.analysis.coach}</Text>
       <Text>{coaching.summary}</Text>
       {coaching.strengths.map((s) => (
         <View key={s} style={styles.finding}>
@@ -277,7 +280,7 @@ function Advice({ coaching }: { coaching: ThrowCoaching }) {
             <Text color="textSecondary">{p.why}</Text>
             <Text>{p.exercise}</Text>
             {drill && (
-              <Row title={drill.name} subtitle={drill.tagline} href={{ pathname: '/drill/[id]', params: { id: drill.id } }} />
+              <Row title={t.drills[drill.id].name} subtitle={t.drills[drill.id].tagline} href={{ pathname: '/drill/[id]', params: { id: drill.id } }} />
             )}
           </View>
         );

@@ -3,7 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 /** Une clé par partie en solo ou exercice en cours. */
 export const SOLO_RUN_PREFIX = 'solo-run:';
 
-type Key = 'profile' | 'match' | 'ongoing-match' | 'goal' | 'checkout-step' | `${typeof SOLO_RUN_PREFIX}${string}`;
+type Key = 'profile' | 'language' | 'match' | 'ongoing-match' | 'goal' | 'checkout-step' | `${typeof SOLO_RUN_PREFIX}${string}`;
 
 /** Lit un réglage enregistré en JSON, null s'il n'existe pas. */
 export async function readSetting<T>(db: SQLiteDatabase, key: Key): Promise<T | null> {

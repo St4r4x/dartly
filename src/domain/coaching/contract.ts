@@ -12,6 +12,7 @@ const finite = z.number().finite();
 const rate = z.number().min(0).max(1);
 
 export const ThrowCoachingRequestSchema = z.object({
+  language: z.enum(['fr', 'en']),
   hand: z.enum(['right', 'left']),
   level: z.enum(['beginner', 'intermediate', 'advanced']),
   throwCount: z.number().int().min(1).max(50),

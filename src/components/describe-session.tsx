@@ -4,34 +4,34 @@ import { drillZone, MiniBoard } from '@/components/board/mini-board';
 import { CricketIcon, ScoreIcon } from '@/components/plan-icon';
 import { getDrill } from '@/domain/darts/drills';
 import { describeMatch, type Session } from '@/domain/darts/sessions';
-import { decimal, marksAverage, percent, shortDate } from '@/domain/format';
+import type { Texts } from '@/domain/i18n';
 
 /** Une session en une ligne : « 501 contre Léa », « 24 déc., gagné 2 à 1 », « 48,2 ». */
-export function describeSession(s: Session): { icon: ReactNode; title: string; subtitle: string; value: string } {
-  const date = shortDate(s.finishedAt);
+export function describeSession(s: Session, t: Texts): { icon: ReactNode; title: string; subtitle: string; value: string } {
+  const date = t.shortDate(s.finishedAt);
   if (s.kind === 'x01') {
-    const match = s.match && describeMatch(s.match);
+    const match = s.match && describeMatch(s.match, t);
     return {
       icon: <ScoreIcon score={s.start} />,
-      title: match ? `${s.start} contre ${match.opponents}` : String(s.start),
-      subtitle: `${date}, ${match ? match.result : `${s.darts} fléchettes`}`,
-      value: decimal(s.average),
+      title: match ? t.match.against(String(s.start), match.opponents) : String(s.start),
+      subtitle: `${date}, ${match ? match.result : t.darts(s.darts)}`,
+      value: t.decimal(s.average),
     };
   }
   if (s.kind === 'cricket') {
-    const { opponents, result } = describeMatch(s.match);
+    const { opponents, result } = describeMatch(s.match, t);
     return {
       icon: <CricketIcon />,
-      title: `Cricket contre ${opponents}`,
+      title: t.match.against('Cricket', opponents),
       subtitle: `${date}, ${result}`,
-      value: marksAverage(s.average),
+      value: t.marksAverage(s.average),
     };
   }
   const drill = getDrill(s.drillId);
   return {
     icon: <MiniBoard zone={drill ? drillZone(drill) : 'singles'} />,
-    title: drill?.name ?? 'Exercice',
-    subtitle: `${date}, ${s.hits} sur ${s.darts}`,
-    value: s.points === null ? percent(s.hits / s.darts) : `${s.points} pts`,
+    title: drill ? t.drills[drill.id].name : t.drill,
+    subtitle: `${date}, ${t.outOf(s.hits, s.darts)}`,
+    value: s.points === null ? t.percent(s.hits / s.darts) : t.session.shortPoints(s.points),
   };
 }

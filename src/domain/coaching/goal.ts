@@ -1,6 +1,5 @@
-import { SKILL_LABELS } from '../darts/drills';
 import { type Metric, recentAverage, type Session, skillStat } from '../darts/sessions';
-import { decimal, percent } from '../format';
+import type { Texts } from '../i18n';
 import { type Level, TARGET_RATES } from './level';
 
 export type Goal = {
@@ -109,12 +108,11 @@ export function setGoal(
   return { metric, target, start: currentValue(sessions, metric), startedAt: now.toISOString() };
 }
 
-export function formatMetric(metric: Metric, value: number): string {
-  return metric === 'average' ? decimal(value, Number.isInteger(value) ? 0 : 1) : percent(value);
+export function formatMetric(metric: Metric, value: number, t: Texts): string {
+  return metric === 'average' ? t.decimal(value, Number.isInteger(value) ? 0 : 1) : t.percent(value);
 }
 
 /** « 50 de moyenne », « 25 % aux doubles ». */
-export function describeGoal({ metric, target }: Pick<Goal, 'metric' | 'target'>): string {
-  const value = formatMetric(metric, target);
-  return metric === 'average' ? `${value} de moyenne` : `${value} aux ${SKILL_LABELS[metric].toLowerCase()}`;
+export function describeGoal({ metric, target }: Pick<Goal, 'metric' | 'target'>, t: Texts): string {
+  return t.goal.describe(metric, formatMetric(metric, target, t));
 }

@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router';
 
 import { itemHref } from '@/components/plan-rows';
 import { Button, Text } from '@/components/ui';
-import type { PlanItem } from '@/domain/coaching/plan';
+import { itemTitle, type PlanItem } from '@/domain/coaching/plan';
+import { useTexts } from '@/hooks/use-language';
 
 type Props = {
   title: string;
@@ -15,19 +16,18 @@ type Props = {
 
 /** Boutons d'un écran de fin. Au programme, le principal enchaîne sur l'élément suivant. */
 export function SaveButtons({ title, next, saving, onSave }: Props) {
+  const t = useTexts();
   const router = useRouter();
   if (!next) return <Button title={title} disabled={saving} onPress={() => onSave()} />;
   return (
     <>
       <Button
-        title="Enregistrer et continuer"
+        title={t.save.andContinue}
         disabled={saving}
         onPress={() => onSave(() => router.replace(itemHref(next)))}
       />
-      <Text color="textSecondary">
-        Ensuite : {next.title}, {next.minutes} min.
-      </Text>
-      <Button kind="secondary" title="Enregistrer et m’arrêter là" disabled={saving} onPress={() => onSave()} />
+      <Text color="textSecondary">{t.save.next(itemTitle(next, t), next.minutes)}</Text>
+      <Button kind="secondary" title={t.save.andStop} disabled={saving} onPress={() => onSave()} />
     </>
   );
 }

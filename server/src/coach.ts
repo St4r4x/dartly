@@ -7,9 +7,15 @@ import {
   ThrowCoachingSchema,
 } from '../../src/domain/coaching/contract';
 import { DRILLS } from '../../src/domain/darts/drills';
+import { type Language, TEXTS } from '../../src/domain/i18n';
 import { THRESHOLDS } from '../../src/domain/throw/findings';
 
-const SYSTEM = `Tu es coach de fléchettes. Tu reçois les mesures d'un joueur filmé de profil, calculées sur son téléphone par détection de posture. Tu lui écris un bilan en français, en le tutoyant, avec des mots simples et un ton direct et encourageant.
+const WRITING: Record<Language, string> = {
+  fr: 'en français, en le tutoyant',
+  en: 'en anglais britannique (« treble », pas « triple »)',
+};
+
+const systemPrompt = (language: Language) => `Tu es coach de fléchettes. Tu reçois les mesures d'un joueur filmé de profil, calculées sur son téléphone par détection de posture. Tu lui écris un bilan ${WRITING[language]}, avec des mots simples et un ton direct et encourageant.
 
 Ce que valent les mesures :
 - Angles en degrés au coude, 180 = bras tendu. cockedAngle : flexion maximale. releaseAngle : au lâcher. followThroughAngle : en fin de geste.
@@ -30,7 +36,10 @@ Règles :
 - Cite au plus un chiffre par phrase et n'emploie pas le nom technique des champs.
 
 Exercices disponibles dans l'app :
-${DRILLS.map((d) => `- ${d.id} : ${d.name}. ${d.howTo}`).join('\n')}`;
+${DRILLS.map(({ id }) => {
+  const { name, howTo } = TEXTS[language].drills[id];
+  return `- ${id} : ${name}. ${howTo}`;
+}).join('\n')}`;
 
 /** Le modèle n'a pas produit de conseils exploitables (refus, réponse coupée ou hors schéma). */
 export class NoCoachingError extends Error {}
@@ -43,15 +52,15 @@ function roundNumbers(_key: string, value: unknown): unknown {
 export type Coach = (request: ThrowCoachingRequest) => Promise<ThrowCoaching>;
 
 export function createCoach(model: string, client = new Anthropic({ timeout: 60_000, maxRetries: 1 })): Coach {
-  return async (request) => {
+  return async ({ language, ...measures }) => {
     const response = await client.beta.messages.parse({
       model,
       max_tokens: 16_000,
       // Si le modèle décline à tort, l'API relance la demande sur un modèle de secours.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      system: SYSTEM,
-      messages: [{ role: 'user', content: JSON.stringify(request, roundNumbers) }],
+      system: systemPrompt(language),
+      messages: [{ role: 'user', content: JSON.stringify(measures, roundNumbers) }],
       output_config: { effort: 'medium', format: betaZodOutputFormat(ThrowCoachingSchema) },
     });
     if (response.stop_reason !== 'end_turn' || !response.parsed_output) {
