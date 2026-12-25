@@ -9,6 +9,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
+import { AppError, ScreenError } from '@/components/error-page';
 import { LaunchScreen } from '@/components/launch-screen';
 import { Fonts } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -17,6 +18,10 @@ import { DATABASE_NAME, migrate } from '@/storage/database';
 
 // L'écran natif reste en place jusqu'à ce que LaunchScreen soit prêt à prendre la suite.
 SplashScreen.preventAutoHideAsync();
+
+/** Une page qui échoue affiche ScreenError à sa place, sans fermer l'app. */
+export const unstable_settings = { screenErrorBoundary: ScreenError };
+export { AppError as ErrorBoundary };
 
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
@@ -56,6 +61,7 @@ export default function RootLayout() {
           <Stack.Screen name="match" options={{ title: 'Partie' }} />
           <Stack.Screen name="checkouts" options={{ title: 'Finitions' }} />
           <Stack.Screen name="drill/[id]" options={{ title: 'Exercice' }} />
+          <Stack.Screen name="session/[id]" options={{ title: 'Partie' }} />
           <Stack.Screen name="analysis/[id]" options={{ title: 'Analyse du lancer' }} />
           <Stack.Screen name="goal" options={{ title: 'Mon objectif', presentation: 'modal' }} />
           <Stack.Screen name="settings" options={{ title: 'Mon profil', presentation: 'modal' }} />

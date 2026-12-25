@@ -1,9 +1,10 @@
-import { useFocusEffect } from 'expo-router';
 import { type SQLiteDatabase, useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 
+import { useOnVisible } from './use-on-visible';
+
 /**
- * Lit la base et relit à chaque retour sur l'écran.
+ * Lit la base et relit à chaque retour sur l'écran ou dans l'app.
  * `query` doit être stable : une fonction de module, ou un `useCallback`.
  */
 export function useQuery<T>(query: (db: SQLiteDatabase) => Promise<T>): {
@@ -13,7 +14,7 @@ export function useQuery<T>(query: (db: SQLiteDatabase) => Promise<T>): {
   const db = useSQLiteContext();
   const [data, setData] = useState<T>();
   const [error, setError] = useState<unknown>();
-  // Laisse l'écran d'erreur d'expo-router s'afficher.
+  // Rattrapé par `ScreenError`.
   if (error) throw error;
 
   const reload = useCallback(async () => {
@@ -24,11 +25,7 @@ export function useQuery<T>(query: (db: SQLiteDatabase) => Promise<T>): {
     }
   }, [db, query]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void reload();
-    }, [reload]),
-  );
+  useOnVisible(reload);
 
   return { data, reload };
 }

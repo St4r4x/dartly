@@ -20,10 +20,14 @@ type Props = {
   trailing?: ReactNode;
   done?: boolean;
   href?: Href;
+  /** Action sur place, au lieu d'ouvrir une page. */
+  onPress?: () => void;
+  /** Ligne qui se déplie : vrai quand son contenu est affiché dessous. */
+  expanded?: boolean;
 };
 
-/** Ligne de liste, cliquable si `href` est fourni. */
-export function Row({ title, subtitle, icon, value, trailing, done, href }: Props) {
+/** Ligne de liste, cliquable si `href` ou `onPress` est fourni. */
+export function Row({ title, subtitle, icon, value, trailing, done, href, onPress, expanded }: Props) {
   const theme = useTheme();
   const content = (
     <>
@@ -49,13 +53,29 @@ export function Row({ title, subtitle, icon, value, trailing, done, href }: Prop
         </Text>
       )}
       {trailing}
-      {href && (
-        <Svg width={10} height={16} viewBox="0 0 10 16">
+      {(href || onPress) && (
+        <Svg
+          width={10}
+          height={16}
+          viewBox="0 0 10 16"
+          style={expanded !== undefined && { transform: [{ rotate: expanded ? '-90deg' : '90deg' }] }}>
           <Path d="M2 2 L8 8 L2 14" fill="none" stroke={theme.textSecondary} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       )}
     </>
   );
+  if (onPress) {
+    return (
+      <Touch
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        onPress={onPress}
+        pressedScale={0.98}
+        style={styles.row}>
+        {content}
+      </Touch>
+    );
+  }
   if (!href) return <View style={styles.row}>{content}</View>;
   return (
     <Link href={href} asChild>

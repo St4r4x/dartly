@@ -12,7 +12,7 @@ import { Screen, Text } from '@/components/ui';
 import { VisitSlots } from '@/components/visit-slots';
 import { Board, Radius, Spacing, Tones } from '@/constants/theme';
 import { suggestCheckout } from '@/domain/darts/checkout';
-import { playerLegs, replayMatch, x01PlayerStats, x01Rules } from '@/domain/darts/match';
+import { legStarter, playerLegs, replayMatch, x01PlayerStats, x01Rules } from '@/domain/darts/match';
 import type { Dart } from '@/domain/darts/scoring';
 import { decimal, plural } from '@/domain/format';
 import { useMatchDarts } from '@/hooks/use-match-darts';
@@ -25,36 +25,38 @@ import type { OngoingMatch } from '@/storage/ongoing-match';
 import { announce } from './announce';
 import { MatchEnd } from './match-end';
 
-export function X01Match({ initial }: { initial: OngoingMatch }) {
+export function X01Match({ initial, onRematch }: { initial: OngoingMatch; onRematch: (starter: number) => void }) {
   const { names, setup, start } = initial;
   const { darts, play, undo } = useMatchDarts(initial);
-  const { save, saving } = useSaveSession(undefined);
+  const { save, saving } = useSaveSession(null);
   const { callout, show } = useCallout();
   const replay = (list: readonly Dart[]) => replayMatch(x01Rules(start), setup, list);
   const match = replay(darts);
   const stats = names.map((_, i) => x01PlayerStats(playerLegs(match, i)));
 
   if (match.winner !== null) {
+    const nextStarter = legStarter(setup, match.legs.length);
+    const result = {
+      kind: 'x01' as const,
+      start,
+      darts: stats[0].darts,
+      average: stats[0].average,
+      checkoutAttempts: stats[0].checkoutAttempts,
+      match: { players: names.map((name, i) => ({ name, legs: match.wins[i], average: stats[i].average })) },
+    };
     return (
       <MatchEnd
         names={names}
         winner={match.winner}
+        nextStarter={nextStarter}
         results={stats.map((s, i) => ({
           subtitle: `${plural(match.wins[i], 'manche')}, meilleure volée ${s.best}`,
           value: `Moy. ${decimal(s.average)}`,
         }))}
         saving={saving}
         onUndo={undo}
-        onSave={() =>
-          save({
-            kind: 'x01',
-            start,
-            darts: stats[0].darts,
-            average: stats[0].average,
-            checkoutAttempts: stats[0].checkoutAttempts,
-            match: { players: names.map((name, i) => ({ name, legs: match.wins[i], average: stats[i].average })) },
-          })
-        }
+        onSave={() => save(result)}
+        onRematch={() => save(result, { onSaved: () => onRematch(nextStarter) })}
       />
     );
   }

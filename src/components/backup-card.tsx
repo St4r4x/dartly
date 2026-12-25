@@ -17,7 +17,7 @@ import {
 type Found = { bytes: Uint8Array; summary: BackupSummary };
 
 /** Sauvegarde et restauration des données. Restaurer demande confirmation, car tout est remplacé. */
-export function BackupCard({ onRestored }: { onRestored: () => void }) {
+export function BackupCard({ onRestored, restoreOnly }: { onRestored: () => void; restoreOnly?: boolean }) {
   const db = useSQLiteContext();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -78,12 +78,16 @@ export function BackupCard({ onRestored }: { onRestored: () => void }) {
   return (
     <Card>
       <Text variant="heading">Sauvegarde</Text>
-      <Text variant="caption">
-        Un fichier avec tes parties, tes exercices, ton objectif et ton programme. Tes analyses vidéo n’y sont pas : elles
-        restent sur ce téléphone.
-      </Text>
-      <Button kind="secondary" title="Sauvegarder mes données" disabled={busy} onPress={save} />
-      <Button kind="plain" title="Restaurer une sauvegarde" disabled={busy} onPress={pick} />
+      {!restoreOnly && (
+        <>
+          <Text variant="caption">
+            Un fichier avec tes parties, tes exercices, ton objectif et ton programme. Tes analyses vidéo n’y sont pas :
+            elles restent sur ce téléphone.
+          </Text>
+          <Button kind="secondary" title="Sauvegarder mes données" disabled={busy} onPress={save} />
+        </>
+      )}
+      <Button kind={restoreOnly ? 'secondary' : 'plain'} title="Restaurer une sauvegarde" disabled={busy} onPress={pick} />
       {message && (
         <Text variant="strong" accessibilityLiveRegion="polite">
           {message}

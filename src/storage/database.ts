@@ -68,6 +68,8 @@ const MIGRATIONS = [
     due_at TEXT NOT NULL
   );
   `,
+  // Détail d'une session en JSON : touches par volée d'un exercice, ou fléchettes d'une partie en solo.
+  'ALTER TABLE sessions ADD COLUMN log TEXT',
 ];
 
 /** Version de la base que cette app sait lire. */

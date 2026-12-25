@@ -8,6 +8,7 @@ import { FallingSegments } from '@/components/effects/falling-segments';
 import { haptics } from '@/components/effects/haptics';
 import { KeepAwake } from '@/components/keep-awake';
 import { ResultHero } from '@/components/result-hero';
+import { SoloGate } from '@/components/solo-gate';
 import { Button, Card, Key, Screen, StatRow, Text } from '@/components/ui';
 import { Board, Spacing, type Tone } from '@/constants/theme';
 import { drillAim, drillRecord } from '@/domain/coaching/aims';
@@ -23,10 +24,13 @@ import {
   targetLabel,
 } from '@/domain/darts/drills';
 import type { Dart } from '@/domain/darts/scoring';
+import { drillRunId, type SoloRun } from '@/domain/darts/solo-run';
 import { percent, plural } from '@/domain/format';
 import { useDuration } from '@/hooks/use-duration';
 import { useQuery } from '@/hooks/use-query';
 import { useSaveSession } from '@/hooks/use-save-session';
+import { useSoloRun } from '@/hooks/use-solo-run';
+import { useTapGuard } from '@/hooks/use-tap-guard';
 import { useTheme } from '@/hooks/use-theme';
 import { listSessions } from '@/storage/sessions';
 
@@ -48,17 +52,19 @@ export default function DrillScreen() {
   return (
     <>
       <Stack.Screen options={{ title: drill.name }} />
-      <DrillRunner key={drill.id} drill={drill} planItemId={planItemId} />
+      <SoloGate key={drill.id} id={drillRunId(drill.id)} planItemId={planItemId} tone={SKILL_TONES[drill.skill]}>
+        {(run) => <DrillRunner drill={drill} run={run} />}
+      </SoloGate>
     </>
   );
 }
 
-function DrillRunner({ drill, planItemId }: { drill: Drill; planItemId: string | undefined }) {
+function DrillRunner({ drill, run }: { drill: Drill; run: SoloRun }) {
   const { width, height } = useWindowDimensions();
   const still = useReducedMotion();
-  const [hits, setHits] = useState<number[]>([]);
+  const { list: hits, add, undo: removeLast } = useSoloRun<number>(run);
   const [landing, setLanding] = useState<{ target: Dart; hits: number } | null>(null);
-  const { save, saving } = useSaveSession(planItemId);
+  const { save, saving } = useSaveSession(run.planItemId);
 
   const { data: sessions } = useQuery(listSessions);
   const aim = sessions ? drillAim(drill, sessions) : null;
@@ -75,12 +81,14 @@ function DrillRunner({ drill, planItemId }: { drill: Drill; planItemId: string |
   const shown = landing?.target ?? progress.target;
   const undo = () => {
     setLanding(null);
-    setHits((h) => h.slice(0, -1));
+    removeLast();
   };
+  const tapCounts = useTapGuard();
   const score = (n: number) => {
+    if (!tapCounts()) return;
     if (n > 0) haptics.hit();
     if (!still && progress.target) setLanding({ target: progress.target, hits: n });
-    setHits((h) => [...h, n]);
+    add(n);
   };
 
   if (!shown) {
@@ -118,13 +126,16 @@ function DrillRunner({ drill, planItemId }: { drill: Drill; planItemId: string |
           title="Enregistrer"
           disabled={saving}
           onPress={() =>
-            save({
-              kind: 'drill',
-              drillId: drill.id,
-              darts: progress.attempts,
-              hits: progress.hits,
-              points: progress.points,
-            })
+            save(
+              {
+                kind: 'drill',
+                drillId: drill.id,
+                darts: progress.attempts,
+                hits: progress.hits,
+                points: progress.points,
+              },
+              { log: hits },
+            )
           }
         />
         <Button kind="plain" title="Corriger la dernière volée" onPress={undo} disabled={saving} />
@@ -203,7 +214,7 @@ function StepLink({ label, drill }: { label: string; drill: Drill | undefined })
 }
 
 /** Une barre par volée, remplie selon le nombre de touches. */
-function VolleyStrip({ hits, count }: { hits: number[]; count: number }) {
+function VolleyStrip({ hits, count }: { hits: readonly number[]; count: number }) {
   const theme = useTheme();
   const duration = useDuration();
   return (

@@ -1,5 +1,4 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CheckoutPath } from '@/components/checkout-path';
@@ -11,25 +10,35 @@ import { RollingNumber } from '@/components/effects/rolling-number';
 import { x01Callout } from '@/components/effects/visit-effects';
 import { KeepAwake } from '@/components/keep-awake';
 import { ResultHero } from '@/components/result-hero';
+import { SoloGate } from '@/components/solo-gate';
 import { Button, Card, Screen, Stat, StatRow, Text } from '@/components/ui';
 import { VisitSlots } from '@/components/visit-slots';
 import { Spacing } from '@/constants/theme';
 import { averageAim } from '@/domain/coaching/aims';
 import { suggestCheckout } from '@/domain/darts/checkout';
 import { type Dart, dartLabel } from '@/domain/darts/scoring';
+import { type SoloRun, x01RunId } from '@/domain/darts/solo-run';
 import { replayX01, throwDart, x01Stats } from '@/domain/darts/x01';
 import { decimal, percent } from '@/domain/format';
 import { useCompact } from '@/hooks/use-compact';
 import { useQuery } from '@/hooks/use-query';
 import { useSaveSession } from '@/hooks/use-save-session';
+import { useSoloRun } from '@/hooks/use-solo-run';
 import { listSessions } from '@/storage/sessions';
 
 export default function X01Screen() {
   const params = useLocalSearchParams<{ start?: string; planItemId?: string }>();
   const start = [301, 501, 701].includes(Number(params.start)) ? Number(params.start) : 501;
+  return (
+    <SoloGate id={x01RunId(start)} planItemId={params.planItemId} tone="black">
+      {(run) => <X01Game start={start} run={run} />}
+    </SoloGate>
+  );
+}
 
-  const [darts, setDarts] = useState<Dart[]>([]);
-  const { save, saving } = useSaveSession(params.planItemId);
+function X01Game({ start, run }: { start: number; run: SoloRun }) {
+  const { list: darts, add, undo } = useSoloRun<Dart>(run);
+  const { save, saving } = useSaveSession(run.planItemId);
   const { callout, show } = useCallout();
   const compact = useCompact();
 
@@ -40,7 +49,6 @@ export default function X01Screen() {
   const stats = x01Stats(game);
   const lastVisit = game.visits.at(-1);
   const checkout = game.finished ? null : suggestCheckout(game.remaining, 3 - game.current.length);
-  const undo = () => setDarts((d) => d.slice(0, -1));
 
   const play = (dart: Dart) => {
     const next = throwDart(game, dart);
@@ -50,7 +58,7 @@ export default function X01Screen() {
     if (visit?.bust) haptics.fail();
     else if (content) haptics.success();
     else haptics.hit();
-    setDarts((d) => [...d, dart]);
+    add(dart);
   };
 
   if (game.finished) {
@@ -83,14 +91,17 @@ export default function X01Screen() {
           title="Enregistrer la partie"
           disabled={saving}
           onPress={() =>
-            save({
-              kind: 'x01',
-              start,
-              darts: stats.darts,
-              average: stats.average,
-              checkoutAttempts: game.checkoutAttempts,
-              match: null,
-            })
+            save(
+              {
+                kind: 'x01',
+                start,
+                darts: stats.darts,
+                average: stats.average,
+                checkoutAttempts: game.checkoutAttempts,
+                match: null,
+              },
+              { log: darts },
+            )
           }
         />
         <Button kind="plain" title="Corriger la dernière fléchette" onPress={undo} disabled={saving} />

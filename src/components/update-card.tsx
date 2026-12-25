@@ -1,4 +1,3 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Linking } from 'react-native';
 
@@ -6,6 +5,7 @@ import { Appear } from '@/components/effects/appear';
 import { haptics } from '@/components/effects/haptics';
 import { Button, Card, ProgressBar, Text } from '@/components/ui';
 import type { Release } from '@/domain/release';
+import { useOnVisible } from '@/hooks/use-on-visible';
 import { DOWNLOAD_PAGE, findRelease, installRelease } from '@/services/release';
 
 const CHECK_EVERY_MS = 60 * 60 * 1000;
@@ -18,7 +18,7 @@ export function UpdateCard() {
   const [progress, setProgress] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
 
-  useFocusEffect(
+  useOnVisible(
     useCallback(() => {
       if (Date.now() - checkedAt.current < CHECK_EVERY_MS) return;
       checkedAt.current = Date.now();

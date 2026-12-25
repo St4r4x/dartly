@@ -14,22 +14,28 @@ export default function MatchScreen() {
   const game = params.game === 'cricket' ? 'cricket' : 'x01';
   const { data: saved } = useQuery(getMatchSetup);
   const { data: ongoing } = useQuery(getOngoingMatch);
-  const [started, setStarted] = useState<OngoingMatch | null>(null);
-  const match = started ?? (params.resume ? ongoing : null);
+  // `round` augmente à chaque revanche, pour repartir d'un écran neuf.
+  const [playing, setPlaying] = useState<{ match: OngoingMatch; round: number } | null>(null);
+  // Gardée à part : la base est relue au retour dans l'app, et ne doit pas remplacer la partie affichée.
+  if (!playing && params.resume && ongoing) setPlaying({ match: ongoing, round: 0 });
 
+  const Game = playing?.match.game === 'cricket' ? CricketMatch : X01Match;
   return (
     <>
       <Stack.Screen options={{ title: game === 'cricket' ? 'Cricket' : 'Partie à plusieurs' }} />
-      {match ? (
-        match.game === 'cricket' ? (
-          <CricketMatch initial={match} />
-        ) : (
-          <X01Match initial={match} />
-        )
+      {playing ? (
+        <Game
+          key={playing.round}
+          initial={playing.match}
+          onRematch={(starter) => {
+            const { match, round } = playing;
+            setPlaying({ match: { ...match, darts: [], setup: { ...match.setup, starter } }, round: round + 1 });
+          }}
+        />
       ) : (
         <Screen tone="red">
           {saved && ongoing !== undefined && (
-            <SetupForm game={game} initial={saved} ongoing={ongoing} onStart={setStarted} />
+            <SetupForm game={game} initial={saved} ongoing={ongoing} onStart={(match) => setPlaying({ match, round: 0 })} />
           )}
         </Screen>
       )}
