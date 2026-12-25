@@ -454,7 +454,7 @@ export const en: Texts = {
     volley: (n, target, hits) => `Visit ${n}, ${target}, ${hits}`,
     refused: 'Not possible: with this result, Bob’s 27 would not have ended on that visit.',
     remove: (isDrill) => `Delete this ${isDrill ? 'drill' : 'game'}`,
-    removeText: 'This result will no longer count in your progress, your goal and your programme. This can’t be undone.',
+    removeText: 'This result will no longer count towards your progress, goal or programme. This can’t be undone.',
     keep: (isDrill) => `Keep this ${isDrill ? 'drill' : 'game'}`,
     removeAnyway: 'Delete anyway',
   },
@@ -486,7 +486,7 @@ export const en: Texts = {
       'arm-not-visible': {
         title: 'Throwing arm hard to see',
         detail:
-          'Place the phone side-on, on the side of your throwing arm, at shoulder height and about 2 metres away. Also check your hand in the settings.',
+          'Place the phone side-on, on the side of your throwing arm, at shoulder height and about 2 metres away. Also check your throwing hand in “My profile”.',
       },
       'no-throw': {
         title: 'No throw detected',
