@@ -1,5 +1,6 @@
-import { DRILLS, getDrill, type Skill, SKILL_LABELS, type Step, STEP_LABELS } from '../darts/drills';
+import { type Drill, DRILLS, getDrill, type Skill, SKILL_LABELS, type Step, STEP_LABELS } from '../darts/drills';
 import { percent } from '../format';
+import type { Session } from '../darts/sessions';
 import type { Goal } from './goal';
 import type { Level } from './level';
 import { type SkillForms, STEP_RATES } from './steps';
@@ -42,6 +43,15 @@ function drillsAt(skill: Skill, step: Step) {
   return [...drills.filter((d) => d.step === step), ...drills.filter((d) => d.step === step - 1)];
 }
 
+/** Exercices qui font travailler une compétence au palier du joueur, dans l'ordre où les proposer. */
+function drillsFor(skill: Skill, forms: SkillForms, goal: Goal | null) {
+  const { step } = forms[skill];
+  const options = drillsAt(skill, step);
+  // Les exercices faciles ne mesurent rien : un objectif sur cette compétence a aussi besoin de la vraie zone.
+  if (step === 1 && goal?.metric === skill) options.splice(1, Infinity, drillsAt(skill, 2)[0]);
+  return options;
+}
+
 const stepsOf = (forms: SkillForms): Record<Skill, Step> => ({
   singles: forms.singles.step,
   doubles: forms.doubles.step,
@@ -65,6 +75,23 @@ export function goalSkill({ metric, target }: Pick<Goal, 'metric' | 'target'>): 
   return target <= SINGLES_AVERAGE ? 'singles' : 'triples';
 }
 
+/** Compétence à travailler d'abord : celle de l'objectif, sinon la plus en retard. */
+function mainSkill(forms: SkillForms, goal: Goal | null, level: Level): Skill {
+  return goal ? goalSkill(goal) : rankWeaknesses(forms, level)[0];
+}
+
+/**
+ * Exercice conseillé en dehors du programme : celui que le joueur n'a pas fait depuis le plus longtemps.
+ * `sessions` doit être trié du plus récent au plus ancien.
+ */
+export function adviseDrill(forms: SkillForms, goal: Goal | null, level: Level, sessions: readonly Session[]): Drill {
+  const lastPlayed = (drill: Drill) => {
+    const at = sessions.findIndex((s) => s.kind === 'drill' && s.drillId === drill.id);
+    return at === -1 ? Infinity : at;
+  };
+  return drillsFor(mainSkill(forms, goal, level), forms, goal).reduce((best, drill) => (lastPlayed(drill) > lastPlayed(best) ? drill : best));
+}
+
 export function generatePlan({
   forms,
   goal = null,
@@ -82,17 +109,14 @@ export function generatePlan({
   planId: string;
 }): Plan {
   const weaknesses = rankWeaknesses(forms, level);
-  const main = goal ? goalSkill(goal) : weaknesses[0];
+  const main = mainSkill(forms, goal, level);
   const second = weaknesses.find((skill) => skill !== main)!;
   // L'objectif prend deux séances sur trois. Sans objectif, le point faible revient une séance sur deux.
   const focusOf = (i: number) => (goal ? i % 3 !== 2 : i % 2 === 0) ? main : second;
 
   const usedPerSkill: Record<Skill, number> = { singles: 0, doubles: 0, triples: 0 };
   const nextDrill = (skill: Skill) => {
-    const { step } = forms[skill];
-    const options = drillsAt(skill, step);
-    // Les exercices faciles ne mesurent rien : un objectif sur cette compétence a aussi besoin de la vraie zone.
-    if (step === 1 && goal?.metric === skill) options.splice(1, Infinity, drillsAt(skill, 2)[0]);
+    const options = drillsFor(skill, forms, goal);
     return options[usedPerSkill[skill]++ % options.length];
   };
 
@@ -180,6 +204,17 @@ export function skipItem(plan: Plan, itemId: string): Plan {
 /** Première séance qui contient encore un élément à faire. */
 export function nextSession(plan: Plan, doneItemIds: ReadonlySet<string>): PlanSession | null {
   return plan.sessions.find((s) => s.items.some((i) => !isSettled(i, doneItemIds))) ?? null;
+}
+
+/**
+ * Élément à enchaîner après `itemId` dans la même séance : le suivant, ou un plus tôt laissé de côté.
+ * Filmer se prépare : l'app ne l'enchaîne pas. null s'il ne reste rien.
+ */
+export function nextInSession(plan: Plan, doneItemIds: ReadonlySet<string>, itemId: string): PlanItem | null {
+  const items = plan.sessions.find((s) => s.items.some((i) => i.id === itemId))?.items ?? [];
+  const at = items.findIndex((i) => i.id === itemId);
+  const others = [...items.slice(at + 1), ...items.slice(0, Math.max(0, at))];
+  return others.find((i) => i.kind !== 'throw' && !isSettled(i, doneItemIds)) ?? null;
 }
 
 /** Lundi de la semaine de `date`, en heure locale. */

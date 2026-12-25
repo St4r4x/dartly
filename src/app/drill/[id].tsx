@@ -8,6 +8,7 @@ import { FallingSegments } from '@/components/effects/falling-segments';
 import { haptics } from '@/components/effects/haptics';
 import { KeepAwake } from '@/components/keep-awake';
 import { ResultHero } from '@/components/result-hero';
+import { SaveButtons } from '@/components/save-buttons';
 import { SoloGate } from '@/components/solo-gate';
 import { Button, Card, Key, Screen, StatRow, Text } from '@/components/ui';
 import { Board, Spacing, type Tone } from '@/constants/theme';
@@ -27,6 +28,7 @@ import type { Dart } from '@/domain/darts/scoring';
 import { drillRunId, type SoloRun } from '@/domain/darts/solo-run';
 import { percent, plural } from '@/domain/format';
 import { useDuration } from '@/hooks/use-duration';
+import { useNextItem } from '@/hooks/use-next-item';
 import { useQuery } from '@/hooks/use-query';
 import { useSaveSession } from '@/hooks/use-save-session';
 import { useSoloRun } from '@/hooks/use-solo-run';
@@ -52,7 +54,7 @@ export default function DrillScreen() {
   return (
     <>
       <Stack.Screen options={{ title: drill.name }} />
-      <SoloGate key={drill.id} id={drillRunId(drill.id)} planItemId={planItemId} tone={SKILL_TONES[drill.skill]}>
+      <SoloGate key={`${drill.id}-${planItemId}`} id={drillRunId(drill.id)} planItemId={planItemId} tone={SKILL_TONES[drill.skill]}>
         {(run) => <DrillRunner drill={drill} run={run} />}
       </SoloGate>
     </>
@@ -65,6 +67,7 @@ function DrillRunner({ drill, run }: { drill: Drill; run: SoloRun }) {
   const { list: hits, add, undo: removeLast } = useSoloRun<number>(run);
   const [landing, setLanding] = useState<{ target: Dart; hits: number } | null>(null);
   const { save, saving } = useSaveSession(run.planItemId);
+  const next = useNextItem(run.planItemId);
 
   const { data: sessions } = useQuery(listSessions);
   const aim = sessions ? drillAim(drill, sessions) : null;
@@ -101,8 +104,14 @@ function DrillRunner({ drill, run }: { drill: Drill; run: SoloRun }) {
         overlay={(reached || newRecord) && <FallingSegments />}
         hero={
           <ResultHero
-            value={percent(progress.hits / progress.attempts)}
-            title={out ? 'Éliminé' : 'Exercice terminé'}
+            value={progress.points === null ? percent(progress.hits / progress.attempts) : String(progress.points)}
+            title={
+              progress.points === null
+                ? 'Exercice terminé'
+                : out
+                  ? `Éliminé au ${targetLabel(drill.targets[progress.index - 1])}`
+                  : `${progress.points > 1 ? 'points' : 'point'} au ${drill.name}`
+            }
             subtitle={[
               newRecord && `Nouveau record ! L’ancien était de ${formatResult(drill, record)}.`,
               aim !== null &&
@@ -117,15 +126,18 @@ function DrillRunner({ drill, run }: { drill: Drill; run: SoloRun }) {
           <StatRow
             stats={[
               { label: 'Touchées', value: `${progress.hits}/${progress.attempts}` },
-              ...(progress.points === null ? [] : [{ label: 'Points', value: String(progress.points) }]),
+              ...(progress.points === null
+                ? []
+                : [{ label: 'Réussite', value: percent(progress.hits / progress.attempts) }]),
             ]}
           />
           <VolleyStrip hits={hits} count={drill.targets.length} />
         </Card>
-        <Button
+        <SaveButtons
           title="Enregistrer"
-          disabled={saving}
-          onPress={() =>
+          next={next}
+          saving={saving}
+          onSave={(onSaved) =>
             save(
               {
                 kind: 'drill',
@@ -134,7 +146,7 @@ function DrillRunner({ drill, run }: { drill: Drill; run: SoloRun }) {
                 hits: progress.hits,
                 points: progress.points,
               },
-              { log: hits },
+              { log: hits, onSaved },
             )
           }
         />

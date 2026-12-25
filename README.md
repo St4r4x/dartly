@@ -11,10 +11,10 @@ Application mobile (iOS et Android) pour progresser aux fléchettes : analyse du
 
 ## Ce que fait l'app
 
-- **Aujourd'hui** : ton objectif (moyenne ou taux de réussite), le chemin parcouru et la prochaine séance. Deux séances sur trois visent l'objectif, les autres ton point faible. Chaque exercice donne une barre à ta portée, calculée sur tes derniers résultats, et ton record à battre. Les séances se font dans l'ordre que tu veux, et un exercice peut être passé.
-- **Jouer** : 301, 501 et 701 avec sorties conseillées, en solo ou de 2 à 4 joueurs sur le même téléphone, le Cricket (points aux autres, pour soi ou sans points ; ordre libre ou imposé), et onze exercices (doubles, triples, simples) répartis en trois paliers : facile, moyen, difficile. Les **finitions** se travaillent sans fléchettes : l'app donne un reste, tu trouves le chemin jusqu'au double. Une partie ou un exercice interrompu se reprend là où il en était.
+- **Aujourd'hui** : ton objectif (moyenne ou taux de réussite), le chemin parcouru et la prochaine séance. Deux séances sur trois visent l'objectif, les autres ton point faible. Chaque exercice donne une barre à ta portée, calculée sur tes derniers résultats, et ton record à battre. Les séances se font dans l'ordre que tu veux, et un exercice peut être passé. À la fin d'un exercice, l'app enchaîne sur le suivant.
+- **Jouer** : un exercice conseillé, 301, 501 et 701 avec sorties conseillées, en solo ou de 2 à 4 joueurs sur le même téléphone, le Cricket (points aux autres, pour soi ou sans points ; ordre libre ou imposé), et onze exercices (doubles, triples, simples) répartis en trois paliers : facile, moyen, difficile. Les **finitions** se travaillent sans fléchettes : l'app donne un reste, tu trouves le chemin jusqu'au double. Une partie ou un exercice interrompu se reprend là où il en était.
 - **Lancer** : la posture est détectée sur le téléphone à partir d'une vidéo au ralenti. L'app mesure le coude, l'épaule, la durée du geste et la régularité entre les lancers.
-- **Progrès** : l'évolution de la moyenne et des réussites, tes meilleurs numéros et ceux à travailler, et l'historique. Chaque partie s'ouvre pour voir son détail, corriger une volée ou la supprimer.
+- **Progrès** : l'évolution de la moyenne et des réussites, tes meilleurs numéros et ceux à travailler, tes victoires, et tout l'historique. Les exercices faciles ont leur propre courbe, car leur zone est élargie. Chaque partie s'ouvre pour voir son détail, corriger une volée ou la supprimer.
 
 Les données restent sur le téléphone (SQLite). Il n'y a pas de compte. Depuis « Mon profil », on peut enregistrer une sauvegarde dans un fichier et la restaurer, sans les analyses vidéo : leurs poses ne quittent pas le téléphone.
 

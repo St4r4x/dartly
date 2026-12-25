@@ -9,7 +9,7 @@ import { addSession } from '@/storage/sessions';
 
 type Managed = 'id' | 'finishedAt' | 'durationS' | 'planItemId';
 type Result = Omit<DrillSession, Managed> | Omit<X01Session, Managed> | Omit<CricketSession, Managed>;
-type Options = { log?: SessionLog; onSaved?: () => void };
+type Options = { log?: SessionLog; onSaved?: (() => void) | undefined };
 
 /** Chronomètre la session depuis l'ouverture de l'écran, puis l'enregistre. Sans `onSaved`, revient en arrière. */
 export function useSaveSession(planItemId: string | null) {

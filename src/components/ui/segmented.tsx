@@ -53,6 +53,8 @@ export function Segmented<T extends string | number>({ label, options, value, on
             <Text
               variant="caption"
               numberOfLines={1}
+              // Avec une grande taille de texte, un mot plus petit reste lisible. Un mot coupé, non.
+              adjustsFontSizeToFit
               color={i === index ? 'surface' : 'text'}
               style={styles.label}>
               {option.label}
