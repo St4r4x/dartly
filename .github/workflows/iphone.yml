@@ -22,7 +22,7 @@ jobs:
         with: { name: site, path: dist, retention-days: 1 }
   safari:
     needs: site
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
