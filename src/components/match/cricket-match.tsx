@@ -37,7 +37,7 @@ import { MatchEnd } from './match-end';
 const MULTIPLIERS: Multiplier[] = [1, 2, 3];
 
 /** Largeur d'un chiffre du score pour une taille de 1, avec un peu d'air. */
-const DIGIT_WIDTH = 0.47;
+const DIGIT_WIDTH = 0.5;
 
 export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; onRematch: (starter: number) => void }) {
   const { names, setup, cricket } = initial;
