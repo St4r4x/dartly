@@ -11,4 +11,6 @@ module.exports = async ({ run, later, text, open, tap, wait, shot, stop, serve }
   await open('/drill/t20-series'); console.log('6 hors ligne', await text()); shot('hors-ligne');
   await open('/progress'); console.log('7 hors ligne', await text());
   serve();
+  await open('/settings'); await tap('Sauvegarder mes données'); await wait(2500); shot('partage');
+  console.log('8 sauvegarde', await text().catch((e) => e.message));
 };
