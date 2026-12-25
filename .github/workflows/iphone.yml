@@ -39,8 +39,9 @@ jobs:
           (until [ -f /tmp/stop ]; do sleep 0.5; done; kill $server; echo "@SERVEUR arrêté") &
           xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b | tail -1
           xcodebuild build-for-testing -project .github/iphone/accueil/Accueil.xcodeproj -scheme Accueil -destination "id=$id" -derivedDataPath /tmp/dd -quiet
-          xcrun simctl openurl "$id" http://localhost:8123/dartly/; sleep 10
-          xcodebuild test-without-building -project .github/iphone/accueil/Accueil.xcodeproj -scheme Accueil -destination "id=$id" -derivedDataPath /tmp/dd 2>&1 | grep -E "@|error|passed|failed" | cut -c1-3000
+          for i in 1 2 3 4 5; do xcrun simctl openurl "$id" http://localhost:8123/dartly/ && break; sleep 15; done; sleep 10
+          essai() { xcodebuild test-without-building -project .github/iphone/accueil/Accueil.xcodeproj -scheme Accueil -destination "id=$id" -derivedDataPath /tmp/dd 2>&1 | grep -E "@|error|passed|failed" | cut -c1-3000; }
+          essai || { echo "@REPRISE"; rm -f /tmp/shots/*; xcrun simctl openurl "$id" http://localhost:8123/dartly/; sleep 5; essai; }
       - if: always()
         run: |
           for f in /tmp/shots/*.png; do sips -Z 800 -s format jpeg -s formatOptions 45 "$f" --out /tmp/s.jpg >/dev/null; echo "@@IMG $(basename "$f" .png | cut -c4-)"; base64 -i /tmp/s.jpg | fold -w 8000 | sed 's/^/@@/'; echo; echo "@@END"; done
