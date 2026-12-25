@@ -28,7 +28,8 @@ let server; const serve = () => (server = spawn('node', [__dirname + '/pages.js'
     const r = await fetch('http://localhost:4444' + path, { method, body: body && JSON.stringify(body), headers: { 'content-type': 'application/json' } });
     const { value } = await r.json(); if (value?.error) throw new Error(`${path}: ${value.error} ${value.message}`); return value;
   };
-  const { sessionId } = await api('POST', '/session', { capabilities: { alwaysMatch: { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': phone.udid } } });
+  const create = () => api('POST', '/session', { capabilities: { alwaysMatch: { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': phone.udid } } });
+  const { sessionId } = await create().catch(() => create()).catch(() => create());
   const s = (m, p, b) => api(m, `/session/${sessionId}${p}`, b);
   const run = (fn, ...args) => s('POST', '/execute/sync', { script: `return (${fn})(...arguments)`, args });
   const later = (fn, ...args) => s('POST', '/execute/async', { script: `const d=arguments[arguments.length-1];Promise.resolve((${fn})(...[...arguments].slice(0,-1))).then(d,e=>d('ERR '+e))`, args });
@@ -43,7 +44,7 @@ let server; const serve = () => (server = spawn('node', [__dirname + '/pages.js'
     console.log(await run('()=>({ua:navigator.userAgent,secure:isSecureContext,isolated:self.crossOriginIsolated,opfs:!!navigator.storage?.getDirectory,sw:!!navigator.serviceWorker,inner:[innerWidth,innerHeight],tz:document.documentElement.lang,lang:navigator.languages})'));
     shot('accueil');
     require('./steps.js') && (await require('./steps.js')({ s, run, later, text, open, tap, wait, shot, stop: () => server.kill(), serve }));
-    console.log('FIN');
+    console.log(process.exitCode ? 'FIN avec des échecs' : 'FIN');
   } catch (e) { console.log('ECHEC', e.message); console.log(await text().catch(() => '')); shot('echec'); process.exitCode = 1; }
   await s('DELETE', '').catch(() => {}); driver.kill(); server.kill(); process.exit();
 })().catch((e) => { console.log('ECHEC', e); shot('echec'); process.exit(1); });

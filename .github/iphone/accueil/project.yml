@@ -1,0 +1,13 @@
+name: Accueil
+options: { bundleIdPrefix: app.dartly.essai }
+targets:
+  Accueil:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: '18.0'
+    sources: [Accueil.swift]
+    settings: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: NO, SWIFT_VERSION: '5.0' }
+schemes:
+  Accueil:
+    build: { targets: { Accueil: [test] } }
+    test: { targets: [Accueil] }
