@@ -4,7 +4,7 @@ module.exports = async ({ run, later, text, open, tap, wait, shot, stop, serve }
   await tap('Set up my profile').catch(() => tap('Régler mon profil')); console.log('2', await text()); shot('profil');
   await tap('Français'); await tap('C’est bon'); console.log('3', await text());
   await tap('Lancer'); shot('lancer'); await tap('Jouer'); shot('jouer');
-  await tap('301'); await wait(500); await tap('Triple'); await tap('20'); await tap('20'); console.log('4', await text()); shot('partie');
+  await tap('301'); await wait(500); await tap('Triple'); await tap('T20'); await tap('T20'); console.log('4', await text()); shot('partie');
   console.log('erreurs', await run('()=>window.__e'));
   await open('/'); console.log('5 après rechargement', await text());
   stop(); await wait(500);
