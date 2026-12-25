@@ -9,6 +9,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
+import { backButton } from '@/components/back-button';
+import { DatabaseGate } from '@/components/database-gate';
 import { AppError, ScreenError } from '@/components/error-page';
 import { LanguageProvider } from '@/components/language-provider';
 import { LaunchScreen } from '@/components/launch-screen';
@@ -60,14 +62,16 @@ export default function RootLayout() {
       {/* Sans elles, Android garde des icônes blanches, illisibles sur le thème clair. */}
       <StatusBar style="auto" />
       <NavigationBar style="auto" />
-      <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate}>
-        <LanguageProvider>
-          <SafeAreas>
-            <Ready onReady={setReady} />
-            <Screens />
-          </SafeAreas>
-        </LanguageProvider>
-      </SQLiteProvider>
+      <DatabaseGate>
+        <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate}>
+          <LanguageProvider>
+            <SafeAreas>
+              <Ready onReady={setReady} />
+              <Screens />
+            </SafeAreas>
+          </LanguageProvider>
+        </SQLiteProvider>
+      </DatabaseGate>
       {launching && <LaunchScreen ready={ready} onDone={() => setLaunching(false)} />}
     </ThemeProvider>
   );
@@ -76,7 +80,7 @@ export default function RootLayout() {
 function Screens() {
   const { drill, screens } = useTexts();
   return (
-    <Stack screenOptions={{ headerBackTitle: screens.back, headerShadowVisible: false }}>
+    <Stack screenOptions={{ headerBackTitle: screens.back, headerLeft: backButton, headerShadowVisible: false }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="x01" options={{ title: screens.game }} />
       <Stack.Screen name="match" options={{ title: screens.game }} />

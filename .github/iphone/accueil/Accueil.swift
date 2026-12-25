@@ -10,8 +10,8 @@ final class Accueil: XCTestCase {
     let found = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@ OR identifier IN %@", names, names)).firstMatch
     guard found.waitForExistence(timeout: wait) else {
       print("@ABSENT \(names)")
-      let seen = app.descendants(matching: .any).allElementsBoundByIndex.prefix(150).map { "\($0.label)#\($0.identifier)" }.filter { $0 != "#" }
-      print("@VU \(Array(NSOrderedSet(array: seen)).prefix(60))")
+      let seen = app.debugDescription.split(separator: "\n").filter { $0.contains("label:") || $0.contains("identifier:") }.prefix(70)
+      for line in seen { print("@VU \(line.trimmingCharacters(in: .whitespaces).prefix(140))") }
       return false
     }
     print("@APPUI \(names) \(found.frame)")
@@ -23,7 +23,8 @@ final class Accueil: XCTestCase {
     continueAfterFailure = true
     let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
     let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    safari.activate(); sleep(8); shot("safari")
+    safari.activate(); shot("safari")
+    _ = safari.webViews.staticTexts["Set up my profile"].waitForExistence(timeout: 90); shot("page")
     tap(safari, ["Close"], 3)
     tap(safari, ["Set up my profile"]); shot("profil")
     tap(safari, ["Back"], 3)
@@ -36,8 +37,9 @@ final class Accueil: XCTestCase {
     XCUIDevice.shared.press(.home); sleep(2); shot("ecran-accueil")
     let icon = home.icons["Dartly"].firstMatch
     guard icon.waitForExistence(timeout: 5) else { XCTFail("icône absente"); return }
-    icon.tap(); usleep(700_000); shot("lancement"); sleep(9); shot("app")
+    icon.tap(); usleep(700_000); shot("lancement")
     let app = XCUIApplication(bundleIdentifier: "com.apple.webapp")
+    _ = app.staticTexts["Set up my profile"].waitForExistence(timeout: 60); shot("app")
     print("@APP \(app.state.rawValue)")
     tap(app, ["Set up my profile"]); shot("app-profil")
     tap(app, ["Save my data", "Back up my data"], 4); shot("app-sauvegarde"); tap(app, ["Close", "Cancel"], 3)

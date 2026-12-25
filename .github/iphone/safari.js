@@ -37,7 +37,11 @@ let server; const serve = () => (server = spawn('node', [__dirname + '/pages.js'
   const open = async (p) => { await s('POST', '/url', { url: 'http://localhost:8123/dartly' + p }); await wait(4500); };
   const tap = async (label) => {
     const el = await s('POST', '/element', { using: 'xpath', value: `(//*[normalize-space(text())="${label}"])[last()]` });
-    await s('POST', `/element/${Object.values(el)[0]}/click`, {}); await wait(900);
+    // `click` pose le doigt sans le relever dans le simulateur : on décrit le geste en entier.
+    const [x, y] = await run('(e)=>{e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)]}', el);
+    await s('POST', '/actions', { actions: [{ type: 'pointer', id: 'doigt', parameters: { pointerType: 'touch' }, actions: [
+      { type: 'pointerMove', duration: 0, x, y }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 80 }, { type: 'pointerUp', button: 0 }] }] });
+    await wait(900);
   };
   try {
     await open('/'); console.log('1', await text());

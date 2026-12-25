@@ -87,6 +87,24 @@
           });
         });
       }
+      // Safari garde en mémoire une page quittée, et sa base reste ouverte : la page suivante ne peut plus l'ouvrir.
+      // On arrête donc son travail en partant, et on recharge si le navigateur la montre à nouveau.
+      const started = [];
+      let left = false;
+      window.Worker = class extends Worker {
+        constructor(...options) {
+          super(...options);
+          started.push(this);
+        }
+      };
+      addEventListener('pagehide', () => {
+        left = true;
+        for (const worker of started) worker.terminate();
+      });
+      addEventListener('pageshow', () => left && location.reload());
+      document.addEventListener('visibilitychange', () => {
+        if (left && document.visibilityState === 'visible') location.reload();
+      });
       // Demande au navigateur de ne pas effacer les résultats pour gagner de la place.
       navigator.storage?.persist?.().catch(() => {});
     </script>
