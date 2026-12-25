@@ -53,8 +53,9 @@ Le jeton de l'app peut être extrait par quelqu'un qui possède l'app. Le serveu
 | `src/app` | Les écrans (expo-router) |
 | `src/components` | Les composants d'interface |
 | `src/storage` | La base SQLite et ses migrations |
-| `src/services` | Le choix et l'analyse d'une vidéo, l'appel au coach |
-| `modules/pose-detector` | Le module natif : Apple Vision sur iOS, ML Kit sur Android |
+| `src/services` | Le choix et l'analyse d'une vidéo, l'appel au coach, les fichiers, les mises à jour |
+| `modules/pose-detector` | La détection de la posture : Apple Vision sur iOS, ML Kit sur Android |
+| `modules/document-creator` | Le choix de l'endroit où enregistrer un fichier, sur Android |
 | `server` | Le serveur du coach IA |
 
 ## Difficulté des exercices
