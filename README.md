@@ -2,7 +2,7 @@
 
 Application pour progresser aux fléchettes : exercices, parties, statistiques, programme de la semaine et, sur Android, analyse du lancer par vidéo. Sur iPhone, elle s'installe depuis le navigateur. En français et en anglais.
 
-**Android** : [télécharger l'app](https://github.com/St4r4x/dartly/releases/latest/download/dartly.apk) · **iPhone** : [ouvrir Dartly dans Safari](https://st4r4x.github.io/dartly/)
+**[Installer sur Android](#android)** · **[Installer sur iPhone](#iphone)** · **[Install it (English)](#in-english)**
 
 <p align="center">
   <img src="docs/captures/aujourdhui.png" width="200" alt="Aujourd’hui : objectif de 45 de moyenne et séance en cours">
@@ -10,6 +10,47 @@ Application pour progresser aux fléchettes : exercices, parties, statistiques, 
   <img src="docs/captures/finitions.png" width="200" alt="Finitions : trouver le chemin pour 93">
   <img src="docs/captures/progres.png" width="200" alt="Progrès : évolution de la moyenne">
 </p>
+
+## Installer l'app
+
+Dartly est gratuite et ne demande pas de compte. Elle n'est ni sur le Play Store ni sur l'App Store : elle s'installe depuis cette page.
+
+### Android
+
+Il faut Android 7 ou une version plus récente.
+
+1. Sur le téléphone, [télécharger `dartly.apk`](https://github.com/St4r4x/dartly/releases/latest/download/dartly.apk). Si le navigateur prévient que ce type de fichier peut être dangereux, choisir de le télécharger quand même.
+2. Ouvrir le fichier, depuis la notification du téléchargement ou le dossier « Téléchargements ».
+3. La première fois, Android refuse les apps qui ne viennent pas du Play Store : toucher « Paramètres », autoriser cette source, puis revenir en arrière.
+4. Toucher « Installer ». Si Play Protect affiche un avertissement, c'est parce qu'il ne connaît pas l'app : ouvrir les détails, puis installer quand même.
+
+**Mises à jour** : l'app signale elle-même une nouvelle version sur l'écran « Aujourd'hui ». Il suffit de toucher « Installer » et de confirmer. Les résultats sont gardés.
+
+### iPhone
+
+1. Ouvrir **<https://st4r4x.github.io/dartly/>** dans Safari.
+2. Toucher le bouton Partager. Sur les iPhone récents, il est dans le menu « ••• ».
+3. Choisir « Sur l'écran d'accueil », puis « Ajouter ».
+4. Ouvrir Dartly avec sa nouvelle icône, et seulement comme ça : les résultats entrés dans Safari ne passent pas dans l'app installée.
+
+L'app marche ensuite sans réseau. L'analyse du lancer par vidéo n'existe que sur Android.
+
+**Mises à jour** : il n'y a rien à faire. Une nouvelle version se télécharge pendant l'utilisation et sert à l'ouverture suivante.
+
+### Ordinateur
+
+La même adresse, <https://st4r4x.github.io/dartly/>, marche dans un navigateur récent.
+
+### Garder ses résultats
+
+Ils sont seulement sur le téléphone : supprimer l'app les efface, et iOS peut faire de même avec un site peu utilisé. « Mon profil », puis « Sauvegarde », les enregistre dans un fichier. Ce fichier sert aussi à changer de téléphone, même d'Android à iPhone.
+
+### In English
+
+The app follows your phone's language, English or French. You can change it in “My profile”.
+
+- **Android**: [download `dartly.apk`](https://github.com/St4r4x/dartly/releases/latest/download/dartly.apk), open it, allow installs from this source when Android asks, then tap “Install”. The app tells you when a new version is out.
+- **iPhone**: open <https://st4r4x.github.io/dartly/> in Safari, tap Share (in the “•••” menu on recent iPhones), then “Add to Home Screen”. Always open Dartly from its icon: results typed in Safari do not move to the installed app. Video analysis is Android only.
 
 ## Ce que fait l'app
 
@@ -21,18 +62,6 @@ Application pour progresser aux fléchettes : exercices, parties, statistiques, 
 L'app suit la langue du téléphone, le français ou l'anglais. On peut en changer dans « Mon profil ».
 
 Les données restent sur le téléphone (SQLite). Il n'y a pas de compte. Depuis « Mon profil », on peut enregistrer une sauvegarde dans un fichier et la restaurer, sans les analyses vidéo : leurs poses ne quittent pas le téléphone.
-
-## Installer sur Android
-
-[Télécharger la dernière version](https://github.com/St4r4x/dartly/releases/latest/download/dartly.apk). Android demande d'autoriser l'installation depuis le navigateur. Ensuite, l'app signale elle-même les nouvelles versions et les installe après confirmation.
-
-## Installer sur iPhone
-
-1. Ouvrir <https://st4r4x.github.io/dartly/> dans Safari.
-2. Toucher Partager (dans le menu « ••• » sur les iPhone récents), puis « Sur l'écran d'accueil ».
-3. Ouvrir Dartly depuis son icône, et seulement là : Safari et l'app installée ne partagent pas leurs résultats.
-
-L'app marche ensuite sans réseau et se met à jour seule, à l'ouverture qui suit le téléchargement d'une nouvelle version. Il n'y a pas d'analyse vidéo. iOS peut effacer les données d'un site : mieux vaut faire une sauvegarde de temps en temps depuis « Mon profil ».
 
 ## Développer
 

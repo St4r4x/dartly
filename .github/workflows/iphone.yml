@@ -6,7 +6,6 @@ on:
     paths: [.github/workflows/iphone.yml, .github/iphone/**]
 permissions:
   contents: read
-concurrency: { group: iphone, cancel-in-progress: true }
 jobs:
   site:
     runs-on: ubuntu-latest
@@ -23,7 +22,7 @@ jobs:
         with: { name: site, path: dist, retention-days: 1 }
   safari:
     needs: site
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
