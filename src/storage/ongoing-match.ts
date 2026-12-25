@@ -14,7 +14,7 @@ export type OngoingMatch = {
   setup: MatchSetup;
   start: number;
   cricket: CricketOptions;
-  darts: Dart[];
+  darts: readonly Dart[];
 };
 
 export function getOngoingMatch(db: SQLiteDatabase): Promise<OngoingMatch | null> {

@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, Line } from 'react-native-svg';
 
@@ -10,7 +10,7 @@ import { cricketCallout, matchCallout } from '@/components/effects/visit-effects
 import { KeepAwake } from '@/components/keep-awake';
 import { Key, Screen, Text, useKeyHeight } from '@/components/ui';
 import { VisitSlots } from '@/components/visit-slots';
-import { Board, Fonts, Radius, Spacing, Tones } from '@/constants/theme';
+import { Board, Fonts, MAX_CONTENT_WIDTH, Radius, Spacing, Tones } from '@/constants/theme';
 import {
   CRICKET_TARGETS,
   cricketPlayerStats,
@@ -21,12 +21,13 @@ import {
   isClosed,
   isUseful,
 } from '@/domain/darts/cricket';
-import { playerLegs, replayMatch } from '@/domain/darts/match';
+import { legStarter, MAX_PLAYERS, playerLegs, replayMatch } from '@/domain/darts/match';
 import { type Dart, dartLabel, isValidDart, MISS, type Multiplier } from '@/domain/darts/scoring';
 import { listNames, marksAverage, plural } from '@/domain/format';
 import { useMatchDarts } from '@/hooks/use-match-darts';
 import { useSaveSession } from '@/hooks/use-save-session';
 import { useDuration } from '@/hooks/use-duration';
+import { useTapGuard } from '@/hooks/use-tap-guard';
 import { ToneContext, useTheme } from '@/hooks/use-theme';
 import type { OngoingMatch } from '@/storage/ongoing-match';
 
@@ -35,40 +36,48 @@ import { MatchEnd } from './match-end';
 
 const MULTIPLIERS: Multiplier[] = [1, 2, 3];
 
-export function CricketMatch({ initial }: { initial: OngoingMatch }) {
+/** Largeur d'un chiffre du score pour une taille de 1, avec un peu d'air. */
+const DIGIT_WIDTH = 0.5;
+
+export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; onRematch: (starter: number) => void }) {
   const { names, setup, cricket } = initial;
   const { darts, play, undo } = useMatchDarts(initial);
-  const { save, saving } = useSaveSession(undefined);
+  const { save, saving } = useSaveSession(null);
   const { callout, show } = useCallout();
+  const tapCounts = useTapGuard();
+  const { width } = useWindowDimensions();
   const replay = (list: readonly Dart[]) => replayMatch(cricketRules(cricket), setup, list);
   const match = replay(darts);
   const withPoints = cricket.scoring !== 'none';
 
   if (match.winner !== null) {
     const stats = names.map((_, i) => cricketPlayerStats(playerLegs(match, i)));
+    const nextStarter = legStarter(setup, match.legs.length);
+    const result = {
+      kind: 'cricket' as const,
+      darts: stats[0].darts,
+      average: stats[0].average,
+      match: { players: names.map((name, i) => ({ name, legs: match.wins[i], average: stats[i].average })) },
+    };
     return (
       <MatchEnd
         names={names}
         winner={match.winner}
+        nextStarter={nextStarter}
         results={stats.map((s, i) => ({
           subtitle: plural(match.wins[i], 'manche') + (withPoints ? `, ${plural(s.points, 'point')}` : ''),
           value: `${marksAverage(s.average)} par volée`,
         }))}
         saving={saving}
         onUndo={undo}
-        onSave={() =>
-          save({
-            kind: 'cricket',
-            darts: stats[0].darts,
-            average: stats[0].average,
-            match: { players: names.map((name, i) => ({ name, legs: match.wins[i], average: stats[i].average })) },
-          })
-        }
+        onSave={() => save(result)}
+        onRematch={() => save(result, { onSaved: () => onRematch(nextStarter) })}
       />
     );
   }
 
   const throwOne = (dart: Dart) => {
+    if (!tapCounts()) return;
     const after = replay([...darts, dart]);
     const content = matchCallout(match, after, names, cricketCallout);
     if (content) show(content);
@@ -82,6 +91,13 @@ export function CricketMatch({ initial }: { initial: OngoingMatch }) {
 
   const { current } = match.players[match.turn];
   const legStarted = match.players.some((p) => p.visits.length > 0);
+  // À quatre, les touches laissent plus de place aux joueurs. Le score rétrécit s'il ne tient toujours pas.
+  const crowded = names.length === MAX_PLAYERS;
+  const keysWidth = crowded ? 150 : 176;
+  const board = Math.min(width, MAX_CONTENT_WIDTH + 2 * Spacing.lg) - 2 * Spacing.lg;
+  const column = (board - keysWidth - names.length * Spacing.xs) / names.length - 2 * BORDER;
+  const digits = Math.max(...match.players.map((p) => String(p.points).length));
+  const scoreSize = Math.min(32, Math.floor(column / (digits * DIGIT_WIDTH)));
   return (
     <Screen
       tone="black"
@@ -103,11 +119,11 @@ export function CricketMatch({ initial }: { initial: OngoingMatch }) {
             name={name}
             player={match.players[i]}
             active={match.turn === i}
-            showPoints={withPoints}
+            scoreSize={withPoints ? scoreSize : null}
             legs={setup.legsToWin > 1 ? { won: match.wins[i], toWin: setup.legsToWin } : null}
           />
         ))}
-        <View style={styles.keys}>
+        <View style={[styles.keys, { width: keysWidth }]}>
           <View style={styles.header} />
           {CRICKET_TARGETS.map((segment, target) => (
             <View key={segment} style={styles.keyRow}>
@@ -152,14 +168,14 @@ function PlayerColumn({
   name,
   player,
   active,
-  showPoints,
+  scoreSize,
   legs,
 }: {
   name: string;
   player: CricketState;
   active: boolean;
-  /** Sans points, l'en-tête affiche le nombre de cibles fermées. */
-  showPoints: boolean;
+  /** null dans une partie sans points : l'en-tête affiche alors le nombre de cibles fermées. */
+  scoreSize: number | null;
   /** null quand la partie se joue en une manche. */
   legs: { won: number; toWin: number } | null;
 }) {
@@ -169,7 +185,7 @@ function PlayerColumn({
   const rowHeight = useKeyHeight();
   const theme = active ? Tones.green : base;
   const closed = CRICKET_TARGETS.filter((_, i) => isClosed(player, i)).length;
-  const summary = showPoints ? plural(player.points, 'point') : `${closed} sur ${CRICKET_TARGETS.length}`;
+  const summary = scoreSize !== null ? plural(player.points, 'point') : `${closed} sur ${CRICKET_TARGETS.length}`;
 
   return (
     <ToneContext value={theme}>
@@ -188,11 +204,17 @@ function PlayerColumn({
           accessibilityLabel={`${name}, ${summary}${legs ? `, ${plural(legs.won, 'manche')}` : ''}`}
           accessibilityState={{ selected: active }}
           style={styles.header}>
-          <Text variant="caption" color={active ? 'text' : 'textSecondary'} numberOfLines={1} style={styles.name}>
+          {/* Colonne étroite : des points de suspension prendraient la place de deux lettres. */}
+          <Text
+            variant="caption"
+            color={active ? 'text' : 'textSecondary'}
+            numberOfLines={1}
+            ellipsizeMode="clip"
+            style={styles.name}>
             {name}
           </Text>
-          {showPoints ? (
-            <RollingNumber value={player.points} size={32} color={theme.text} />
+          {scoreSize !== null ? (
+            <RollingNumber value={player.points} size={scoreSize} color={theme.text} />
           ) : (
             <Text variant="heading">{`${closed}/${CRICKET_TARGETS.length}`}</Text>
           )}
@@ -248,16 +270,18 @@ const drawn = css.create({
   },
 });
 
+const BORDER = 2.5;
+
 const styles = StyleSheet.create({
   // Deux lignes réservées : le tableau ne bouge pas quand l'annonce est longue.
   announce: { textAlign: 'center', minHeight: 46 },
   board: { flexDirection: 'row', gap: Spacing.xs },
-  player: { flex: 1, borderWidth: 2.5, borderRadius: Radius.md, gap: Spacing.xs, marginVertical: -2.5 },
+  player: { flex: 1, borderWidth: BORDER, borderRadius: Radius.md, gap: Spacing.xs, marginVertical: -BORDER },
   header: { height: 68, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   name: { fontFamily: Fonts.strong },
   legs: { fontSize: 11, lineHeight: 14 },
   cell: { alignItems: 'center', justifyContent: 'center' },
-  keys: { width: 176, gap: Spacing.xs },
+  keys: { gap: Spacing.xs },
   keyRow: { flexDirection: 'row', gap: Spacing.xs },
   noKey: { flex: 1 },
 });

@@ -39,6 +39,10 @@ export type MatchState<P extends PlayerBase> = {
   winner: number | null;
 };
 
+/** Joueur qui commence une manche, ou la revanche quand toutes les manches sont jouées. */
+export const legStarter = (setup: MatchSetup, legsPlayed: number): number =>
+  (setup.starter + legsPlayed) % setup.players;
+
 /** Rejoue une partie à plusieurs. Comme en solo, annuler revient à retirer la dernière fléchette. */
 export function replayMatch<P extends PlayerBase>(
   rules: Rules<P>,
@@ -69,7 +73,7 @@ export function replayMatch<P extends PlayerBase>(
         state.winner = winner;
       } else {
         state.players = newLeg();
-        state.turn = (setup.starter + state.legs.length) % setup.players;
+        state.turn = legStarter(setup, state.legs.length);
       }
     } else if (state.players[state.turn].current.length === 0) {
       state.turn = (state.turn + 1) % setup.players;

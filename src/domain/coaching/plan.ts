@@ -10,6 +10,8 @@ export type PlanItem = {
   drillId?: string;
   title: string;
   minutes: number;
+  /** Le joueur a choisi de ne pas le faire. */
+  skipped?: boolean;
 };
 
 export type PlanSession = { id: string; title: string; focus: Skill; items: PlanItem[] };
@@ -153,16 +155,31 @@ function stepText(skill: Skill, step: Step): string {
   return `${label} : à ${rate}, tu passes au suivant.`;
 }
 
-/** Remplace les séances pas encore commencées par celles d'un nouveau programme. */
+/** Vrai si l'élément n'est plus à faire : joué ou passé. */
+export const isSettled = (item: PlanItem, doneItemIds: ReadonlySet<string>): boolean =>
+  doneItemIds.has(item.id) || item.skipped === true;
+
+export const isStarted = (session: PlanSession, doneItemIds: ReadonlySet<string>): boolean =>
+  session.items.some((item) => isSettled(item, doneItemIds));
+
+/** Remplace les séances pas encore commencées par celles d'un nouveau programme. Les autres gardent leur place. */
 export function keepStarted(plan: Plan, fresh: Plan, doneItemIds: ReadonlySet<string>): Plan {
-  const started = plan.sessions.filter((s) => s.items.some((i) => doneItemIds.has(i.id)));
-  const sessions = [...started, ...fresh.sessions.slice(started.length)];
-  return { ...fresh, sessions: sessions.map((s, i) => ({ ...s, title: `Séance ${i + 1}` })) };
+  const kept = plan.sessions.map((session, at) => ({ session, at })).filter((s) => isStarted(s.session, doneItemIds));
+  const others = fresh.sessions.map((session, at) => ({ session, at })).filter((s) => !kept.some((k) => k.at === s.at));
+  const missing = Math.max(0, fresh.sessions.length - kept.length);
+  const sessions = [...kept, ...others.slice(0, missing)].sort((a, b) => a.at - b.at);
+  return { ...fresh, sessions: sessions.map(({ session }, i) => ({ ...session, title: `Séance ${i + 1}` })) };
+}
+
+/** Marque un élément comme passé : la séance peut continuer sans lui. */
+export function skipItem(plan: Plan, itemId: string): Plan {
+  const skip = (item: PlanItem) => (item.id === itemId ? { ...item, skipped: true } : item);
+  return { ...plan, sessions: plan.sessions.map((s) => ({ ...s, items: s.items.map(skip) })) };
 }
 
 /** Première séance qui contient encore un élément à faire. */
 export function nextSession(plan: Plan, doneItemIds: ReadonlySet<string>): PlanSession | null {
-  return plan.sessions.find((s) => s.items.some((i) => !doneItemIds.has(i.id))) ?? null;
+  return plan.sessions.find((s) => s.items.some((i) => !isSettled(i, doneItemIds))) ?? null;
 }
 
 /** Lundi de la semaine de `date`, en heure locale. */

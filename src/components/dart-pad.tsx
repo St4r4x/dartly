@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { type Dart, dartLabel, MISS, type Multiplier } from '@/domain/darts/scoring';
+import { useTapGuard } from '@/hooks/use-tap-guard';
 import { useTheme } from '@/hooks/use-theme';
 
 import { zoneColors } from './board/geometry';
@@ -31,7 +32,9 @@ type Props = {
 export function DartPad({ onDart, onUndo, canUndo, submit }: Props) {
   const theme = useTheme();
   const [multiplier, setMultiplier] = useState<Multiplier>(1);
+  const tapCounts = useTapGuard();
   const press = (dart: Dart) => {
+    if (!tapCounts()) return;
     onDart(dart);
     setMultiplier(1);
   };
@@ -60,7 +63,7 @@ export function DartPad({ onDart, onUndo, canUndo, submit }: Props) {
           <Key
             label={submit.label}
             colors={submit.primary ? { fill: theme.primary, ink: theme.onPrimary } : undefined}
-            onPress={submit.onPress}
+            onPress={() => tapCounts() && submit.onPress()}
           />
         )}
       </View>

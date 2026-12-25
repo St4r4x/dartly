@@ -7,6 +7,7 @@ import { drillZone, MiniBoard } from '@/components/board/mini-board';
 import { Wedges } from '@/components/board/wedges';
 import { Appear } from '@/components/effects/appear';
 import { OngoingCard } from '@/components/match/ongoing-card';
+import { SoloRunsCard } from '@/components/solo-runs-card';
 import { StepPips } from '@/components/step-pips';
 import { Card, Row, Screen, Text, Touch } from '@/components/ui';
 import { Radius, Spacing, type Tone, Tones } from '@/constants/theme';
@@ -17,6 +18,7 @@ import { ToneContext } from '@/hooks/use-theme';
 import { clearOngoingMatch, getOngoingMatch } from '@/storage/ongoing-match';
 import { getProfile } from '@/storage/profile';
 import { listSessions } from '@/storage/sessions';
+import { listSoloRuns } from '@/storage/solo-runs';
 
 const STARTS = [301, 501, 701];
 const SKILLS: Skill[] = ['doubles', 'triples', 'singles'];
@@ -29,13 +31,21 @@ async function loadForms(db: SQLiteDatabase) {
 export default function TrainingScreen() {
   const db = useSQLiteContext();
   const { data: ongoing, reload } = useQuery(getOngoingMatch);
+  const { data: runs = [] } = useQuery(listSoloRuns);
   const { data: forms } = useQuery(loadForms);
 
   return (
     <Screen
       tone="red"
       tabTitle="Jouer"
-      hero={ongoing && <OngoingCard match={ongoing} onAbandon={() => clearOngoingMatch(db).then(reload)} />}>
+      hero={
+        (ongoing || runs.length > 0) && (
+          <>
+            {ongoing && <OngoingCard match={ongoing} onAbandon={() => clearOngoingMatch(db).then(reload)} />}
+            <SoloRunsCard runs={runs} />
+          </>
+        )
+      }>
       <Appear>
         <View style={styles.section}>
           <Text variant="heading">Seul</Text>

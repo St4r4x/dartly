@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { getDrill } from '../darts/drills';
 import type { Goal } from './goal';
-import { generatePlan, goalSkill, isOutdated, keepStarted, nextSession, rankWeaknesses, weekStartOf } from './plan';
+import { generatePlan, goalSkill, isOutdated, keepStarted, nextSession, rankWeaknesses, skipItem, weekStartOf } from './plan';
 import type { SkillForm } from './steps';
 
 const form = (rate: number | null, target: number, step: SkillForm['step'] = 2): SkillForm => ({ rate, target, step });
@@ -131,6 +131,18 @@ describe('programme', () => {
       expect(mixed.rationale).toBe(fresh.rationale);
       expect(keepStarted(old, fresh, new Set()).sessions).toEqual(fresh.sessions);
     });
+
+    it('laisse à sa place une séance faite dans le désordre', () => {
+      const old = plan(goal('doubles', 0.3), 4);
+      const renew = (sessionsPerWeek: number) =>
+        generatePlan({ ...options, planId: 'p2', forms: measured, goal: goal('triples', 0.3), sessionsPerWeek });
+      const done = new Set([old.sessions[2].items[0].id]);
+      const ids = (sessionsPerWeek: number) => keepStarted(old, renew(sessionsPerWeek), done).sessions.map((s) => s.id);
+      expect(ids(4)).toEqual(['p2-s1', 'p2-s2', 'p1-s3', 'p2-s4']);
+      // Avec moins de séances par semaine, le total demandé est respecté.
+      expect(ids(2)).toEqual(['p2-s1', 'p1-s3']);
+      expect(ids(1)).toEqual(['p1-s3']);
+    });
   });
 
   it('trouve la prochaine séance à faire', () => {
@@ -139,6 +151,19 @@ describe('programme', () => {
     expect(nextSession(plan, new Set())?.title).toBe('Séance 1');
     expect(nextSession(plan, first)?.title).toBe('Séance 2');
     expect(nextSession(plan, new Set(plan.sessions.flatMap((s) => s.items.map((i) => i.id))))).toBeNull();
+  });
+
+  it('laisse passer un élément', () => {
+    const plan = generatePlan({ ...options, forms: measured, sessionsPerWeek: 2 });
+    const video = plan.sessions[0].items.find((i) => i.kind === 'throw')!;
+    const others = new Set(plan.sessions[0].items.filter((i) => i !== video).map((i) => i.id));
+    expect(nextSession(plan, others)?.title).toBe('Séance 1');
+    const skipped = skipItem(plan, video.id);
+    expect(nextSession(skipped, others)?.title).toBe('Séance 2');
+    expect(nextSession(skipped, new Set())?.title).toBe('Séance 1');
+    // Une séance où l'on a seulement passé un élément est commencée : elle ne change plus.
+    const fresh = generatePlan({ ...options, planId: 'p2', forms: measured, sessionsPerWeek: 2 });
+    expect(keepStarted(skipped, fresh, new Set()).sessions.map((s) => s.id)).toEqual(['p1-s1', 'p2-s2']);
   });
 
   it('fait commencer la semaine le lundi', () => {

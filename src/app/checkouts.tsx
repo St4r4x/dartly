@@ -32,6 +32,7 @@ import { type Dart, dartLabel } from '@/domain/darts/scoring';
 import { plural } from '@/domain/format';
 import { useCompact } from '@/hooks/use-compact';
 import { useQuery } from '@/hooks/use-query';
+import { useTapGuard } from '@/hooks/use-tap-guard';
 import { getCheckoutStep, listCheckoutReviews, saveCheckoutReview, saveCheckoutStep } from '@/storage/checkouts';
 
 const STEPS = ([1, 2, 3] as const).map((value) => ({ value, label: STEP_LABELS[value] }));
@@ -143,6 +144,7 @@ function Question({
   const [correction, setCorrection] = useState<Correction | null>(null);
   const [score] = round.queue;
   const retry = isRetry(round);
+  const tapCounts = useTapGuard(correction);
 
   const submit = () => {
     const result = correctCheckout(score, darts);
@@ -188,7 +190,7 @@ function Question({
             <Row title="Ta réponse" trailing={<CheckoutPath darts={darts} answer />} />
           </Card>
         )}
-        <Button title={round.queue.length === 1 && (found || retry) ? 'Voir le résultat' : 'Suivante'} onPress={() => onNext(found)} />
+        <Button title={round.queue.length === 1 && (found || retry) ? 'Voir le résultat' : 'Suivante'} onPress={() => tapCounts() && onNext(found)} />
       </Screen>
     );
   }

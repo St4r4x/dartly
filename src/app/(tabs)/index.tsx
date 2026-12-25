@@ -1,25 +1,27 @@
-import { type Href, Link } from 'expo-router';
+import { Link } from 'expo-router';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useSQLiteContext } from 'expo-sqlite';
+import { Fragment, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { MiniBoard } from '@/components/board/mini-board';
 import { Appear } from '@/components/effects/appear';
 import { GoalHero } from '@/components/goal-hero';
-import { PlanIcon } from '@/components/plan-icon';
+import { itemHref, PlanRows } from '@/components/plan-rows';
 import { UpdateCard } from '@/components/update-card';
 import { Button, Card, Row, Screen, StatRow, Text, Touch } from '@/components/ui';
-import { Tones } from '@/constants/theme';
-import { asPlayed, itemAim } from '@/domain/coaching/aims';
-import { nextSession, type PlanItem } from '@/domain/coaching/plan';
+import { Spacing, Tones } from '@/constants/theme';
+import { asPlayed } from '@/domain/coaching/aims';
+import { isSettled, isStarted, nextSession, type Plan, type PlanItem } from '@/domain/coaching/plan';
 import { SKILL_LABELS } from '@/domain/darts/drills';
 import { recentAverage, type Session, skillStats } from '@/domain/darts/sessions';
 import { decimal, percent } from '@/domain/format';
 import { useQuery } from '@/hooks/use-query';
+import { useTapGuard } from '@/hooks/use-tap-guard';
 import { useTheme } from '@/hooks/use-theme';
 import { getGoal } from '@/storage/goal';
-import { getCurrentPlan, listDoneItemIds, rebuildCurrentPlan } from '@/storage/plans';
+import { getCurrentPlan, listDoneItemIds, refreshCurrentPlan, skipPlanItem } from '@/storage/plans';
 import { getProfile } from '@/storage/profile';
 import { listSessions } from '@/storage/sessions';
 
@@ -50,7 +52,7 @@ export default function TodayScreen() {
   const { plan, done, sessions, goal, profileSaved } = data;
   const next = nextSession(plan, done);
   const items = next?.items.map((item) => asPlayed(item, sessions)) ?? [];
-  const upcoming = items.find((item) => !done.has(item.id));
+  const upcoming = items.find((item) => !isSettled(item, done));
   const stats = skillStats(sessions);
   const average = recentAverage(sessions);
   const orNone = (value: string | null) => value ?? '–';
@@ -85,24 +87,15 @@ export default function TodayScreen() {
               </Text>
               <Text variant="caption">{items.reduce((n, i) => n + i.minutes, 0)} min environ</Text>
             </View>
-            {items.map((item) => (
-              <Row
-                key={item.id}
-                icon={<PlanIcon item={item} />}
-                title={item.title}
-                subtitle={describeAim(item, sessions)}
-                value={`${item.minutes} min`}
-                done={done.has(item.id)}
-                href={done.has(item.id) ? undefined : itemHref(item)}
-              />
-            ))}
+            <PlanRows items={items} sessions={sessions} done={done} />
             <Link href={itemHref(upcoming)} asChild>
               <Button
                 // Un seul bouton jaune à la fois : l'objectif ou le profil passent d'abord.
                 kind={goal ? 'primary' : 'secondary'}
-                title={items.some((i) => done.has(i.id)) ? 'Continuer la séance' : 'Commencer la séance'}
+                title={isStarted(next, done) ? 'Continuer la séance' : 'Commencer la séance'}
               />
             </Link>
+            <SkipButton item={upcoming} onSkip={() => skipPlanItem(db, upcoming.id).then(reload)} />
           </Card>
         </Appear>
       ) : (
@@ -126,33 +119,71 @@ export default function TodayScreen() {
       </Appear>
 
       <Appear order={2}>
-        <Card>
-          <Text variant="heading">Ma semaine</Text>
-          <Text variant="caption">{plan.rationale}</Text>
-          {plan.sessions.map((session) => {
-            const count = session.items.filter((i) => done.has(i.id)).length;
-            return (
-              <Row
-                key={session.id}
-                icon={<MiniBoard zone={session.focus} size={40} />}
-                title={session.title}
-                subtitle={SKILL_LABELS[session.focus]}
-                value={`${count}/${session.items.length}`}
-                done={count === session.items.length}
-              />
-            );
-          })}
-          <Button
-            kind="plain"
-            title="Refaire la semaine avec mes derniers résultats"
-            onPress={async () => {
-              await rebuildCurrentPlan(db);
-              await reload();
-            }}
-          />
-        </Card>
+        <WeekCard plan={plan} sessions={sessions} done={done} onRefresh={() => refreshCurrentPlan(db).then(reload)} />
       </Appear>
     </Screen>
+  );
+}
+
+function SkipButton({ item, onSkip }: { item: PlanItem; onSkip: () => void }) {
+  // Sans lui, un double appui passerait aussi l'élément suivant.
+  const tapCounts = useTapGuard(item.id);
+  return <Button kind="plain" title={`Passer « ${item.title} »`} onPress={() => tapCounts() && onSkip()} />;
+}
+
+/** Toutes les séances de la semaine. Chacune se déplie, pour les faire dans l'ordre qu'on veut. */
+function WeekCard({
+  plan,
+  sessions,
+  done,
+  onRefresh,
+}: {
+  plan: Plan;
+  sessions: Session[];
+  done: ReadonlySet<string>;
+  onRefresh: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [refreshed, setRefreshed] = useState(false);
+  return (
+    <Card>
+      <Text variant="heading">Ma semaine</Text>
+      <Text variant="caption">{plan.rationale}</Text>
+      {plan.sessions.map((session) => {
+        const count = session.items.filter((i) => done.has(i.id)).length;
+        return (
+          <Fragment key={session.id}>
+            <Row
+              icon={<MiniBoard zone={session.focus} size={40} />}
+              title={session.title}
+              subtitle={SKILL_LABELS[session.focus]}
+              value={`${count}/${session.items.length}`}
+              done={session.items.every((i) => isSettled(i, done))}
+              expanded={open === session.id}
+              onPress={() => setOpen(open === session.id ? null : session.id)}
+            />
+            {open === session.id && (
+              <View style={styles.items}>
+                <PlanRows items={session.items.map((i) => asPlayed(i, sessions))} sessions={sessions} done={done} />
+              </View>
+            )}
+          </Fragment>
+        );
+      })}
+      {refreshed ? (
+        <Text color="textSecondary" accessibilityLiveRegion="polite">
+          C’est fait. Les séances commencées n’ont pas changé.
+        </Text>
+      ) : (
+        plan.sessions.some((s) => !isStarted(s, done)) && (
+          <Button
+            kind="plain"
+            title="Refaire les séances à venir avec mes derniers résultats"
+            onPress={() => onRefresh().then(() => setRefreshed(true))}
+          />
+        )
+      )}
+    </Card>
   );
 }
 
@@ -166,29 +197,8 @@ function ProfileIcon() {
   );
 }
 
-/** « Objectif : 7 sur 30 », puis « 8 sur 30, objectif 7 » une fois l'élément fait. */
-function describeAim(item: PlanItem, sessions: Session[]): string | undefined {
-  const aim = itemAim(item, sessions);
-  if (!aim) return undefined;
-  const isHits = aim.unit === 'hits';
-  if (aim.result !== null) {
-    const result = isHits ? `${aim.result} sur ${aim.darts}` : `${decimal(aim.result)} de moyenne`;
-    return aim.aim === null ? result : `${result}, objectif ${aim.aim}`;
-  }
-  if (aim.aim === null) return 'Première mesure';
-  return `Objectif : ${aim.aim} ${isHits ? `sur ${aim.darts}` : 'de moyenne'}`;
-}
-
-function itemHref(item: PlanItem): Href {
-  const planItemId = item.id;
-  if (item.kind === 'drill') {
-    return { pathname: '/drill/[id]', params: { id: item.drillId!, planItemId } };
-  }
-  if (item.kind === 'x01') return { pathname: '/x01', params: { start: '501', planItemId } };
-  return { pathname: '/throw', params: { planItemId } };
-}
-
 const styles = StyleSheet.create({
+  items: { gap: Spacing.sm, paddingLeft: Spacing.lg },
   profile: {
     width: 44,
     height: 44,

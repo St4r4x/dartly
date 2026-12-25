@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { generatePlan, isOutdated, keepStarted, type Plan, weekStartOf } from '@/domain/coaching/plan';
+import { generatePlan, isOutdated, keepStarted, type Plan, skipItem, weekStartOf } from '@/domain/coaching/plan';
 import { skillForms } from '@/domain/coaching/steps';
 
 import { getGoal } from './goal';
@@ -10,7 +10,7 @@ import { listSessions } from './sessions';
 /** Programme de la semaine en cours, créé à la première demande et adapté dès que le joueur change de palier. */
 export async function getCurrentPlan(db: SQLiteDatabase): Promise<Plan> {
   const [plan, { profile }, sessions] = [await readCurrentPlan(db), await getProfile(db), await listSessions(db)];
-  if (!plan) return rebuildCurrentPlan(db);
+  if (!plan) return savePlan(db, await newPlan(db));
   return isOutdated(plan, skillForms(sessions, profile.level)) ? adapt(db, plan) : plan;
 }
 
@@ -22,15 +22,16 @@ async function readCurrentPlan(db: SQLiteDatabase): Promise<Plan | null> {
   return row && JSON.parse(row.plan);
 }
 
-/** Refait toute la semaine à partir du profil, de l'objectif et des derniers résultats. */
-export async function rebuildCurrentPlan(db: SQLiteDatabase): Promise<Plan> {
-  return savePlan(db, await newPlan(db));
-}
-
-/** Adapte la semaine à un nouveau profil ou à un nouvel objectif, sans toucher aux séances commencées. */
+/** Refait la semaine d'après le profil, l'objectif et les derniers résultats, sans toucher aux séances commencées. */
 export async function refreshCurrentPlan(db: SQLiteDatabase): Promise<Plan> {
   const plan = await readCurrentPlan(db);
-  return plan ? adapt(db, plan) : rebuildCurrentPlan(db);
+  return plan ? adapt(db, plan) : savePlan(db, await newPlan(db));
+}
+
+/** Passe un élément de la semaine en cours. */
+export async function skipPlanItem(db: SQLiteDatabase, itemId: string): Promise<void> {
+  const plan = await readCurrentPlan(db);
+  if (plan) await savePlan(db, skipItem(plan, itemId));
 }
 
 async function adapt(db: SQLiteDatabase, plan: Plan): Promise<Plan> {

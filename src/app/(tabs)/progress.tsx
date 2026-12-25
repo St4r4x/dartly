@@ -1,18 +1,17 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { type ChartPoint, LineChart } from '@/components/charts/line-chart';
-import { drillZone, MiniBoard } from '@/components/board/mini-board';
-import { CricketIcon, ScoreIcon } from '@/components/plan-icon';
+import { describeSession } from '@/components/describe-session';
+import { NumbersCard } from '@/components/numbers-card';
 import { Card, Row, Screen, Segmented, Text } from '@/components/ui';
 import { formatMetric, type Goal } from '@/domain/coaching/goal';
-import { getDrill } from '@/domain/darts/drills';
-import { describeMatch, type Metric, metricSeries, type Session } from '@/domain/darts/sessions';
-import { marksAverage, decimal, percent, plural, shortDate } from '@/domain/format';
+import { type Metric, metricSeries, type Session } from '@/domain/darts/sessions';
+import { decimal, percent, plural, shortDate } from '@/domain/format';
 import { useQuery } from '@/hooks/use-query';
 import { getGoal } from '@/storage/goal';
-import { listSessions } from '@/storage/sessions';
+import { listDrillLogs, listSessions } from '@/storage/sessions';
 
 const METRICS: { value: Metric; label: string; title: string }[] = [
   { value: 'average', label: 'Moyenne', title: 'Moyenne sur 3 fléchettes' },
@@ -23,8 +22,8 @@ const METRICS: { value: Metric; label: string; title: string }[] = [
 const HISTORY_LENGTH = 30;
 
 async function loadProgress(db: SQLiteDatabase) {
-  const [sessions, goal] = [await listSessions(db), await getGoal(db)];
-  return { sessions, goal };
+  const [sessions, logs, goal] = [await listSessions(db), await listDrillLogs(db), await getGoal(db)];
+  return { sessions, logs, goal };
 }
 
 export default function ProgressScreen() {
@@ -52,11 +51,12 @@ export default function ProgressScreen() {
       {sessions?.length === 0 && (
         <Text color="textSecondary">Tes parties et tes exercices s’ajouteront ici au fil des séances.</Text>
       )}
+      {data && metric !== 'average' && <NumbersCard key={metric} logs={data.logs} skill={metric} />}
       {sessions && sessions.length > 0 && (
         <Card>
           <Text variant="heading">Historique</Text>
           {sessions.slice(0, HISTORY_LENGTH).map((s) => (
-            <Row key={s.id} {...describeSession(s)} />
+            <Row key={s.id} {...describeSession(s)} href={{ pathname: '/session/[id]', params: { id: s.id } }} />
           ))}
         </Card>
       )}
@@ -122,35 +122,6 @@ function scale(highest: number, isAverage: boolean): { max: number; ticks: numbe
   const step = steps.find((s) => s * 2 >= highest) ?? steps[steps.length - 1];
   const count = Math.max(2, Math.ceil(highest / step));
   return { max: count * step, ticks: Array.from({ length: count + 1 }, (_, i) => i * step) };
-}
-
-function describeSession(s: Session): { icon: ReactNode; title: string; subtitle: string; value: string } {
-  const date = shortDate(s.finishedAt);
-  if (s.kind === 'x01') {
-    const match = s.match && describeMatch(s.match);
-    return {
-      icon: <ScoreIcon score={s.start} />,
-      title: match ? `${s.start} contre ${match.opponents}` : String(s.start),
-      subtitle: `${date}, ${match ? match.result : `${s.darts} fléchettes`}`,
-      value: decimal(s.average),
-    };
-  }
-  if (s.kind === 'cricket') {
-    const { opponents, result } = describeMatch(s.match);
-    return {
-      icon: <CricketIcon />,
-      title: `Cricket contre ${opponents}`,
-      subtitle: `${date}, ${result}`,
-      value: marksAverage(s.average),
-    };
-  }
-  const drill = getDrill(s.drillId);
-  return {
-    icon: <MiniBoard zone={drill ? drillZone(drill) : 'singles'} />,
-    title: drill?.name ?? 'Exercice',
-    subtitle: `${date}, ${s.hits} sur ${s.darts}`,
-    value: s.points === null ? percent(s.hits / s.darts) : `${s.points} pts`,
-  };
 }
 
 const styles = StyleSheet.create({

@@ -1,5 +1,5 @@
 import { SKILL_LABELS } from '../darts/drills';
-import { type Metric, recentAverage, type Session, skillStats } from '../darts/sessions';
+import { type Metric, recentAverage, type Session, skillStat } from '../darts/sessions';
 import { decimal, percent } from '../format';
 import { type Level, TARGET_RATES } from './level';
 
@@ -25,7 +25,7 @@ const unit = (metric: Metric) => (metric === 'average' ? 1 : 100);
 
 /** Niveau actuel, null si rien n'est mesuré. `sessions` doit être trié du plus récent au plus ancien. */
 export function currentValue(sessions: readonly Session[], metric: Metric): number | null {
-  return metric === 'average' ? recentAverage(sessions) : (skillStats(sessions)[metric]?.rate ?? null);
+  return metric === 'average' ? recentAverage(sessions) : (skillStat(sessions, metric)?.rate ?? null);
 }
 
 /** Cibles possibles, toutes au-dessus du niveau actuel. */
@@ -64,13 +64,8 @@ export function goalProgress(goal: Goal, sessions: readonly Session[]): GoalProg
   const since = sessions.filter((s) => s.finishedAt >= goal.startedAt);
   const current = currentValue(sessions, goal.metric);
   // Objectif fixé avant toute mesure : la première sert de départ.
-  const firstMeasured = since.findLastIndex((_, i) => currentValue(since.slice(i), goal.metric) !== null);
-  const start = goal.start ?? (firstMeasured === -1 ? null : currentValue(since.slice(firstMeasured), goal.metric));
-
-  // Un objectif atteint le reste, même si la partie suivante est moins bonne.
-  const reached = since.some(
-    (_, i) => hasProof(since.slice(i), goal.metric) && currentValue(sessions.slice(i), goal.metric)! >= goal.target,
-  );
+  const start = goal.start ?? firstValue(since, goal.metric);
+  const reached = wasReached(goal, sessions, since);
   const ratio =
     current === null || start === null
       ? 0
@@ -80,9 +75,27 @@ export function goalProgress(goal: Goal, sessions: readonly Session[]): GoalProg
   return { start, current, ratio: reached ? 1 : ratio, reached };
 }
 
+/** Valeur de la toute première mesure, null s'il n'y en a pas. */
+function firstValue(since: readonly Session[], metric: Metric): number | null {
+  if (currentValue(since, metric) === null) return null;
+  const first = since.findLastIndex((session) => currentValue([session], metric) !== null);
+  return currentValue(since.slice(first), metric);
+}
+
+/** Vrai si l'objectif a été atteint un jour, même si les parties suivantes sont moins bonnes. */
+function wasReached({ metric, target }: Goal, sessions: readonly Session[], since: readonly Session[]): boolean {
+  for (let i = 0; i < since.length; i++) {
+    // En remontant le temps, il y a de moins en moins de preuves : inutile de continuer.
+    if (!hasProof(since.slice(i), metric)) return false;
+    if (currentValue(sessions.slice(i), metric)! >= target) return true;
+  }
+  return false;
+}
+
 function hasProof(since: readonly Session[], metric: Metric): boolean {
-  if (metric === 'average') return since.filter((s) => s.kind === 'x01').length >= MIN_GAMES;
-  return (skillStats(since)[metric]?.darts ?? 0) >= MIN_DARTS;
+  if (metric !== 'average') return (skillStat(since, metric)?.darts ?? 0) >= MIN_DARTS;
+  let games = 0;
+  return since.some((s) => s.kind === 'x01' && ++games >= MIN_GAMES);
 }
 
 /** Fixe un objectif. Changer seulement la cible d'un objectif en cours garde son point de départ. */

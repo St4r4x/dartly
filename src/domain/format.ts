@@ -17,6 +17,12 @@ export function shortDate(iso: string): string {
   return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
 }
 
+/** « 24 déc. à 18 h 05 », en heure locale. */
+export function dateTime(iso: string): string {
+  const date = new Date(iso);
+  return `${shortDate(iso)} à ${date.getHours()} h ${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count} ${count >= 2 ? pluralForm : singular}`;
 }
