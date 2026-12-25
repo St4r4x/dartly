@@ -204,7 +204,13 @@ function PlayerColumn({
           accessibilityLabel={`${name}, ${summary}${legs ? `, ${plural(legs.won, 'manche')}` : ''}`}
           accessibilityState={{ selected: active }}
           style={styles.header}>
-          <Text variant="caption" color={active ? 'text' : 'textSecondary'} numberOfLines={1} style={styles.name}>
+          {/* Colonne étroite : des points de suspension prendraient la place de deux lettres. */}
+          <Text
+            variant="caption"
+            color={active ? 'text' : 'textSecondary'}
+            numberOfLines={1}
+            ellipsizeMode="clip"
+            style={styles.name}>
             {name}
           </Text>
           {scoreSize !== null ? (

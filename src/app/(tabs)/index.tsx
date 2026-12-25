@@ -13,11 +13,12 @@ import { UpdateCard } from '@/components/update-card';
 import { Button, Card, Row, Screen, StatRow, Text, Touch } from '@/components/ui';
 import { Spacing, Tones } from '@/constants/theme';
 import { asPlayed } from '@/domain/coaching/aims';
-import { isSettled, isStarted, nextSession, type Plan } from '@/domain/coaching/plan';
+import { isSettled, isStarted, nextSession, type Plan, type PlanItem } from '@/domain/coaching/plan';
 import { SKILL_LABELS } from '@/domain/darts/drills';
 import { recentAverage, type Session, skillStats } from '@/domain/darts/sessions';
 import { decimal, percent } from '@/domain/format';
 import { useQuery } from '@/hooks/use-query';
+import { useTapGuard } from '@/hooks/use-tap-guard';
 import { useTheme } from '@/hooks/use-theme';
 import { getGoal } from '@/storage/goal';
 import { getCurrentPlan, listDoneItemIds, refreshCurrentPlan, skipPlanItem } from '@/storage/plans';
@@ -94,11 +95,7 @@ export default function TodayScreen() {
                 title={isStarted(next, done) ? 'Continuer la séance' : 'Commencer la séance'}
               />
             </Link>
-            <Button
-              kind="plain"
-              title={`Passer « ${upcoming.title} »`}
-              onPress={() => skipPlanItem(db, upcoming.id).then(reload)}
-            />
+            <SkipButton item={upcoming} onSkip={() => skipPlanItem(db, upcoming.id).then(reload)} />
           </Card>
         </Appear>
       ) : (
@@ -126,6 +123,12 @@ export default function TodayScreen() {
       </Appear>
     </Screen>
   );
+}
+
+function SkipButton({ item, onSkip }: { item: PlanItem; onSkip: () => void }) {
+  // Sans lui, un double appui passerait aussi l'élément suivant.
+  const tapCounts = useTapGuard(item.id);
+  return <Button kind="plain" title={`Passer « ${item.title} »`} onPress={() => tapCounts() && onSkip()} />;
 }
 
 /** Toutes les séances de la semaine. Chacune se déplie, pour les faire dans l'ordre qu'on veut. */
