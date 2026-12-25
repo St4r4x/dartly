@@ -1,0 +1,101 @@
+name: Publication
+
+# Compile l'app Android et la publie. Le lien ne change jamais :
+# https://github.com/St4r4x/dartly/releases/latest/download/dartly.apk
+on:
+  # Lancé par la CI après une fusion automatique.
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [src/**, assets/**, modules/**, app.json, package.json, package-lock.json]
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  build:
+    name: Compiler
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci --include=dev
+      # L'app compare ce numéro à celui de la dernière version publiée.
+      - name: Numéroter la version
+        run: |
+          jq --argjson build "$GITHUB_RUN_NUMBER" \
+            '.expo.version |= sub("[0-9]+$"; "\($build)") | .expo.android.versionCode = $build' app.json > app.tmp
+          mv app.tmp app.json
+          jq -r .expo.version app.json
+      - run: npx expo prebuild --platform android --no-install
+      # La mémoire prévue par défaut ne suffit pas à une compilation complète.
+      - run: >-
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a
+          "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" --console=plain
+        working-directory: android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            app.json
+          retention-days: 7
+          if-no-files-found: error
+
+  # Séparé de la compilation : le code des dépendances npm n'a jamais accès à la clé.
+  publish:
+    name: Signer et publier
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk
+          path: build
+      - name: Signer et publier
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo '::notice::Pas de clé de signature dans les secrets du dépôt : version compilée, mais pas publiée.'
+            exit 0
+          fi
+          printf %s "$KEYSTORE" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/dartly.keystore"
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/dartly.keystore" --ks-pass env:KEYSTORE_PASSWORD \
+            --out dartly.apk "$(find build -name app-release.apk)"
+          "$tools/apksigner" verify --print-certs dartly.apk
+
+          version=$(jq -r .expo.version "$(find build -name app.json)")
+          previous=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          if [ -n "$previous" ]; then
+            git log --format='- %s' "$previous..HEAD" -- src assets modules app.json package.json |
+              sed -E 's/ \(#[0-9]+\)$//' > notes.md
+          else
+            echo '- Première version publiée ici' > notes.md
+          fi
+          gh release create "v$version" dartly.apk --target "$GITHUB_SHA" --title "Dartly $version" --notes-file notes.md

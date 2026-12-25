@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "app.dartly",
+      "permissions": ["android.permission.REQUEST_INSTALL_PACKAGES"],
       "adaptiveIcon": {
         "backgroundColor": "#0F1311",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

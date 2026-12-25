@@ -70,6 +70,9 @@ const MIGRATIONS = [
   `,
 ];
 
+/** Version de la base que cette app sait lire. */
+export const DATABASE_VERSION = MIGRATIONS.length;
+
 export async function migrate(db: SQLiteDatabase): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   for (let version = row?.user_version ?? 0; version < MIGRATIONS.length; version++) {

@@ -8,6 +8,7 @@ import { MiniBoard } from '@/components/board/mini-board';
 import { Appear } from '@/components/effects/appear';
 import { GoalHero } from '@/components/goal-hero';
 import { PlanIcon } from '@/components/plan-icon';
+import { UpdateCard } from '@/components/update-card';
 import { Button, Card, Row, Screen, StatRow, Text, Touch } from '@/components/ui';
 import { Tones } from '@/constants/theme';
 import { asPlayed, itemAim } from '@/domain/coaching/aims';
@@ -74,6 +75,7 @@ export default function TodayScreen() {
           </>
         )
       }>
+      <UpdateCard />
       {next && upcoming ? (
         <Appear>
           <Card>

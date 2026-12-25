@@ -16,9 +16,13 @@ Application mobile (iOS et Android) pour progresser aux fléchettes : analyse du
 - **Lancer** : la posture est détectée sur le téléphone à partir d'une vidéo au ralenti. L'app mesure le coude, l'épaule, la durée du geste et la régularité entre les lancers.
 - **Progrès** : l'évolution de la moyenne et des réussites, et l'historique.
 
-Les données restent sur le téléphone (SQLite). Il n'y a pas de compte.
+Les données restent sur le téléphone (SQLite). Il n'y a pas de compte. Depuis « Mon profil », on peut enregistrer une sauvegarde dans un fichier et la restaurer, sans les analyses vidéo : leurs poses ne quittent pas le téléphone.
 
-## Démarrer
+## Installer sur Android
+
+[Télécharger la dernière version](https://github.com/St4r4x/dartly/releases/latest/download/dartly.apk). Android demande d'autoriser l'installation depuis le navigateur. Ensuite, l'app signale elle-même les nouvelles versions et les installe après confirmation.
+
+## Développer
 
 ```bash
 npm install
@@ -49,8 +53,9 @@ Le jeton de l'app peut être extrait par quelqu'un qui possède l'app. Le serveu
 | `src/app` | Les écrans (expo-router) |
 | `src/components` | Les composants d'interface |
 | `src/storage` | La base SQLite et ses migrations |
-| `src/services` | Le choix et l'analyse d'une vidéo, l'appel au coach |
-| `modules/pose-detector` | Le module natif : Apple Vision sur iOS, ML Kit sur Android |
+| `src/services` | Le choix et l'analyse d'une vidéo, l'appel au coach, les fichiers, les mises à jour |
+| `modules/pose-detector` | La détection de la posture : Apple Vision sur iOS, ML Kit sur Android |
+| `modules/document-creator` | Le choix de l'endroit où enregistrer un fichier, sur Android |
 | `server` | Le serveur du coach IA |
 
 ## Difficulté des exercices
@@ -84,6 +89,12 @@ npm run lint
 ```
 
 La CI relance ces trois commandes sur chaque PR. Si tout passe, la PR est fusionnée dans `main` automatiquement, en un seul commit. Pour la garder ouverte, crée-la en brouillon.
+
+## Publier
+
+Quand une fusion change l'app, `.github/workflows/release.yml` la compile, la signe et la publie dans les [versions du dépôt](https://github.com/St4r4x/dartly/releases). Il n'y a rien d'autre à faire : `UpdateCard` propose la nouvelle version sur l'écran d'accueil. Le titre de la PR devient la ligne de nouveautés affichée dans l'app.
+
+La clé de signature est dans deux secrets du dépôt, `ANDROID_KEYSTORE` (fichier en base64) et `ANDROID_KEYSTORE_PASSWORD`. Sans eux, l'app est compilée mais pas publiée. **Garde une copie de la clé** : Android refuse une mise à jour signée autrement, et il faudrait alors désinstaller l'app.
 
 ## Limites connues
 
