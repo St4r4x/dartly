@@ -42,7 +42,9 @@ export function NumberKey({ segment, multiplier, disabled, quiet, onDart }: Prop
 
   const choices = ([3, 2, 1] as const).filter((m) => isValidDart({ segment, multiplier: m }));
   const highest = choices[0];
-  const pick = (next: Multiplier | null) => {
+  const follow = ({ translationX, translationY }: { translationX: number; translationY: number }) => {
+    const climbed = multiplier + Math.round(-translationY / STEP);
+    const next = Math.abs(translationX) > CANCEL ? null : (Math.min(highest, Math.max(1, climbed)) as Multiplier);
     if (next === latest.current) return;
     latest.current = next;
     if (next !== null) haptics.press();
@@ -61,12 +63,12 @@ export function NumberKey({ segment, multiplier, disabled, quiet, onDart }: Prop
       haptics.hit();
       setChoice(multiplier);
     },
-    onUpdate: (e) => {
-      const climbed = multiplier + Math.round(-e.translationY / STEP);
-      pick(Math.abs(e.translationX) > CANCEL ? null : (Math.min(highest, Math.max(1, climbed)) as Multiplier));
-    },
+    onUpdate: follow,
     onDeactivate: (e) => {
-      if (!e.canceled && latest.current !== null) onDart({ segment, multiplier: latest.current });
+      if (e.canceled) return;
+      // Un doigt rapide se lève parfois plus loin que sa dernière position connue.
+      follow(e);
+      if (latest.current !== null) onDart({ segment, multiplier: latest.current });
     },
     onFinalize: () => {
       lock(false);
