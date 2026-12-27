@@ -55,6 +55,31 @@ export function replayX01(start: number, darts: readonly Dart[]): X01State {
   return darts.reduce(throwDart, newX01(start));
 }
 
+export type X01Turn = { darts: number; scored: number; checkoutAttempts: number; over: boolean };
+
+/** Bilan de chaque volée d'une manche, volée en cours comprise. */
+export function x01Turns(state: X01State): X01Turn[] {
+  let left = state.start;
+  const attempts = (darts: readonly Dart[]) => {
+    let remaining = left;
+    return darts.filter((dart) => {
+      const reachable = isOneDartFinish(remaining);
+      remaining -= dartScore(dart);
+      return reachable;
+    }).length;
+  };
+  const turns = state.visits.map((visit) => {
+    // Une volée « bust » compte trois fléchettes, comme dans les statistiques officielles.
+    const darts = visit.bust ? 3 : visit.darts.length;
+    const turn = { darts, scored: visit.scored, checkoutAttempts: attempts(visit.darts), over: true };
+    left = visit.remainingAfter;
+    return turn;
+  });
+  if (state.current.length === 0) return turns;
+  const scored = state.current.reduce((n, dart) => n + dartScore(dart), 0);
+  return [...turns, { darts: state.current.length, scored, checkoutAttempts: attempts(state.current), over: false }];
+}
+
 export type X01Stats = {
   /** Moyenne sur 3 fléchettes. */
   average: number;

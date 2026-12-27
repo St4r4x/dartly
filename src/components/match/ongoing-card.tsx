@@ -1,24 +1,43 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { CricketIcon, ScoreIcon } from '@/components/plan-icon';
+import { useSheet } from '@/components/sheet';
 import { Button, Card, Row, Text } from '@/components/ui';
+import { opponentsOf } from '@/domain/darts/sides';
 import { useTexts } from '@/hooks/use-language';
 import type { OngoingMatch } from '@/storage/ongoing-match';
 
-export function OngoingCard({ match, onAbandon }: { match: OngoingMatch; onAbandon: () => void }) {
+export function OngoingCard({ match, onAbandon }: { match: OngoingMatch; onAbandon: () => Promise<void> }) {
   const t = useTexts();
+  const router = useRouter();
+  const showSheet = useSheet();
   const [confirming, setConfirming] = useState(false);
-  const { game, names, start, darts } = match;
+  const { game, start, darts } = match;
+  const href = { pathname: '/match', params: { game, resume: '1' } } as const;
+  const row = {
+    icon: game === 'cricket' ? <CricketIcon /> : <ScoreIcon score={start} />,
+    title: t.match.against(game === 'cricket' ? 'Cricket' : String(start), t.list(opponentsOf(match))),
+    subtitle: t.match.thrown(darts.length),
+  };
 
   return (
     <Card tone="black">
       <Text variant="heading">{t.match.ongoing}</Text>
       <Row
-        icon={game === 'cricket' ? <CricketIcon /> : <ScoreIcon score={start} />}
-        title={t.match.against(game === 'cricket' ? 'Cricket' : String(start), t.list(names.slice(1)))}
-        subtitle={t.match.thrown(darts.length)}
+        {...row}
         value={t.resume}
-        href={{ pathname: '/match', params: { game, resume: '1' } }}
+        href={href}
+        onLongPress={() =>
+          showSheet({
+            ...row,
+            actions: [
+              { kind: 'main', icon: 'play', label: t.resume, onPress: () => router.push(href) },
+              { kind: 'danger', icon: 'abandon', label: t.gestures.abandon, onPress: onAbandon },
+            ],
+          })
+        }
+        swipe={{ label: t.gestures.abandon, icon: 'abandon', tone: 'red', removes: true, onPress: onAbandon }}
       />
       {confirming ? (
         <>

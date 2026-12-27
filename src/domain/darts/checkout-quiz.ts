@@ -1,3 +1,4 @@
+import { shuffle } from '../shuffle';
 import { suggestCheckout } from './checkout';
 import type { Step } from './drills';
 import { type Dart, dartScore } from './scoring';
@@ -77,15 +78,6 @@ export function knownCount(step: Step, reviews: readonly Review[]): { known: num
 
 /** Part d'une série réservée aux sorties à revoir, pour en découvrir aussi de nouvelles. */
 const MAX_DUE = 7;
-
-function shuffle<T>(items: readonly T[], random: () => number): T[] {
-  const result = [...items];
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  return result;
-}
 
 /** Dix sorties d'un palier : celles à revoir d'abord, les moins connues en tête, puis des nouvelles. */
 export function pickRound(step: Step, reviews: readonly Review[], now: Date, random = Math.random): number[] {

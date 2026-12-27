@@ -6,6 +6,7 @@ import { skillForms } from '@/domain/coaching/steps';
 import { isPoseDetectorAvailable } from '../../modules/pose-detector';
 import { getGoal } from './goal';
 import { getProfile } from './profile';
+import type { Restore } from './removal';
 import { listSessions } from './sessions';
 
 /** Programme de la semaine en cours, créé à la première demande et adapté dès que le joueur change de palier. */
@@ -29,10 +30,13 @@ export async function refreshCurrentPlan(db: SQLiteDatabase): Promise<Plan> {
   return plan ? adapt(db, plan) : savePlan(db, await newPlan(db));
 }
 
-/** Passe un élément de la semaine en cours. */
-export async function skipPlanItem(db: SQLiteDatabase, itemId: string): Promise<void> {
+/** Passe un élément de la semaine en cours, ou le remet au programme. */
+export async function skipPlanItem(db: SQLiteDatabase, itemId: string, skipped = true): Promise<Restore> {
   const plan = await readCurrentPlan(db);
-  if (plan) await savePlan(db, skipItem(plan, itemId));
+  if (plan) await savePlan(db, skipItem(plan, itemId, skipped));
+  return async () => {
+    await skipPlanItem(db, itemId, !skipped);
+  };
 }
 
 async function adapt(db: SQLiteDatabase, plan: Plan): Promise<Plan> {

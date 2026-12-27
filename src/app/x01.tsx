@@ -19,6 +19,7 @@ import { averageAim } from '@/domain/coaching/aims';
 import { suggestCheckout } from '@/domain/darts/checkout';
 import { type Dart, dartLabel } from '@/domain/darts/scoring';
 import { type SoloRun, x01RunId } from '@/domain/darts/solo-run';
+import { lengthWithoutLastVisit } from '@/domain/darts/undo';
 import { replayX01, throwDart, x01Stats } from '@/domain/darts/x01';
 import type { Texts } from '@/domain/i18n';
 import { useCompact } from '@/hooks/use-compact';
@@ -41,7 +42,7 @@ export default function X01Screen() {
 
 function X01Game({ start, run }: { start: number; run: SoloRun }) {
   const t = useTexts();
-  const { list: darts, add, undo } = useSoloRun<Dart>(run);
+  const { list: darts, add, undo, cut } = useSoloRun<Dart>(run);
   const { save, saving } = useSaveSession(run.planItemId);
   const next = useNextItem(run.planItemId);
   const { callout, show } = useCallout();
@@ -139,7 +140,12 @@ function X01Game({ start, run }: { start: number; run: SoloRun }) {
         </>
       }>
       <KeepAwake />
-      <DartPad onDart={play} onUndo={undo} canUndo={darts.length > 0} />
+      <DartPad
+        onDart={play}
+        onUndo={undo}
+        onUndoVisit={() => cut(lengthWithoutLastVisit(darts, (d) => replayX01(start, d).current.length > 0))}
+        canUndo={darts.length > 0}
+      />
     </Screen>
   );
 }

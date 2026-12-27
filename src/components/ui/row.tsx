@@ -1,12 +1,13 @@
 import { type Href, Link } from 'expo-router';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { type AccessibilityActionEvent, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Board, Radius, Spacing } from '@/constants/theme';
 import { useTexts } from '@/hooks/use-language';
 import { useTheme } from '@/hooks/use-theme';
 
+import { type SwipeAction, SwipeRow } from './swipe-row';
 import { Text } from './text';
 import { Touch } from './touch';
 
@@ -25,10 +26,24 @@ type Props = {
   onPress?: () => void;
   /** Ligne qui se déplie : vrai quand son contenu est affiché dessous. */
   expanded?: boolean;
+  /** Appui long : ouvre une fiche. */
+  onLongPress?: () => void;
+  /** Action montrée en glissant la ligne vers la gauche. La fiche de l'appui long doit la proposer aussi. */
+  swipe?: SwipeAction;
 };
 
-/** Ligne de liste, cliquable si `href` ou `onPress` est fourni. */
-export function Row({ title, subtitle, icon, value, trailing, done, href, onPress, expanded }: Props) {
+/** Ligne de liste, cliquable si `href` ou `onPress` est fourni. `onLongPress` ne marche que sur une ligne cliquable. */
+export function Row({ swipe, ...rest }: Props) {
+  return swipe ? (
+    <SwipeRow action={swipe}>
+      <RowFace swipe={swipe} {...rest} />
+    </SwipeRow>
+  ) : (
+    <RowFace {...rest} />
+  );
+}
+
+function RowFace({ title, subtitle, icon, value, trailing, done, href, onPress, expanded, onLongPress, swipe }: Props) {
   const t = useTexts();
   const theme = useTheme();
   const content = (
@@ -66,9 +81,22 @@ export function Row({ title, subtitle, icon, value, trailing, done, href, onPres
       )}
     </>
   );
+  // Un lecteur d'écran ne glisse pas les lignes : il propose les mêmes actions dans son menu.
+  const gestures = {
+    onLongPress,
+    accessibilityActions: [
+      ...(swipe ? [{ name: 'swipe', label: swipe.label }] : []),
+      ...(onLongPress ? [{ name: 'longpress', label: t.gestures.more }] : []),
+    ],
+    onAccessibilityAction: ({ nativeEvent }: AccessibilityActionEvent) => {
+      if (nativeEvent.actionName === 'swipe') void swipe?.onPress();
+      if (nativeEvent.actionName === 'longpress') onLongPress?.();
+    },
+  };
   if (onPress) {
     return (
       <Touch
+        {...gestures}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
         onPress={onPress}
@@ -81,7 +109,7 @@ export function Row({ title, subtitle, icon, value, trailing, done, href, onPres
   if (!href) return <View style={styles.row}>{content}</View>;
   return (
     <Link href={href} asChild>
-      <Touch pressedScale={0.98} style={styles.row}>
+      <Touch {...gestures} pressedScale={0.98} style={styles.row}>
         {content}
       </Touch>
     </Link>

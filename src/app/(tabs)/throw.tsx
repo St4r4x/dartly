@@ -5,17 +5,19 @@ import { StyleSheet, View } from 'react-native';
 
 import { VideoIcon } from '@/components/plan-icon';
 import { ThrowLoop } from '@/components/throw-loop';
+import { useSheet } from '@/components/sheet';
 import { Button, Card, ProgressBar, Row, Screen, Text } from '@/components/ui';
 import { Board, Spacing } from '@/constants/theme';
 import { useTexts } from '@/hooks/use-language';
 import { useQuery } from '@/hooks/use-query';
+import { useRemoval } from '@/hooks/use-removal';
 import {
   analyzeThrowVideo,
   isPoseDetectorAvailable,
   MediaPermissionError,
   pickThrowVideo,
 } from '@/services/throw-video';
-import { addAnalysis, listAnalyses } from '@/storage/analyses';
+import { addAnalysis, deleteAnalysis, listAnalyses } from '@/storage/analyses';
 import { getProfile } from '@/storage/profile';
 
 type Problem = { title: string; detail: string };
@@ -25,7 +27,9 @@ export default function ThrowScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
   const { planItemId } = useLocalSearchParams<{ planItemId?: string }>();
-  const { data: analyses } = useQuery(listAnalyses);
+  const { data: analyses, reload } = useQuery(listAnalyses);
+  const remove = useRemoval(reload);
+  const showSheet = useSheet();
   const [progress, setProgress] = useState<number | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
 
@@ -116,16 +120,29 @@ export default function ThrowScreen() {
       <Card>
         <Text variant="heading">{t.throw.mine}</Text>
         {analyses?.length === 0 && isPoseDetectorAvailable && <Text color="textSecondary">{t.throw.none}</Text>}
-        {analyses?.map((a) => (
-          <Row
-            key={a.id}
-            icon={<VideoIcon />}
-            title={t.shortDate(a.createdAt)}
-            subtitle={t.throw.throws(a.throwCount)}
-            value={a.score === null ? undefined : t.throw.consistency(a.score)}
-            href={{ pathname: '/analysis/[id]', params: { id: a.id } }}
-          />
-        ))}
+        {analyses?.map((a) => {
+          const href = { pathname: '/analysis/[id]', params: { id: a.id } } as const;
+          const row = { icon: <VideoIcon />, title: t.shortDate(a.createdAt), subtitle: t.throw.throws(a.throwCount) };
+          const erase = () => remove(t.gestures.deleted.analysis, () => deleteAnalysis(db, a.id));
+          return (
+            <Row
+              key={a.id}
+              {...row}
+              value={a.score === null ? undefined : t.throw.consistency(a.score)}
+              href={href}
+              onLongPress={() =>
+                showSheet({
+                  ...row,
+                  actions: [
+                    { kind: 'main', icon: 'detail', label: t.gestures.open, onPress: () => router.push(href) },
+                    { kind: 'danger', icon: 'delete', label: t.gestures.delete, onPress: erase },
+                  ],
+                })
+              }
+              swipe={{ label: t.gestures.delete, icon: 'delete', tone: 'red', removes: true, onPress: erase }}
+            />
+          );
+        })}
         <Link href={{ pathname: '/analysis/[id]', params: { id: 'demo' } }} asChild>
           <Button kind="plain" title={t.throw.example} />
         </Link>

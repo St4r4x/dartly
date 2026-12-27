@@ -3,6 +3,8 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import type { ThrowCoaching } from '@/domain/coaching/contract';
 import type { ThrowAnalysis } from '@/domain/throw/types';
 
+import { removeRow, type Restore } from './removal';
+
 export type StoredAnalysis = {
   id: number;
   createdAt: string;
@@ -59,6 +61,10 @@ export async function listAnalyses(db: SQLiteDatabase): Promise<AnalysisSummary[
      FROM throw_analyses
      ORDER BY created_at DESC, id DESC`,
   );
+}
+
+export function deleteAnalysis(db: SQLiteDatabase, id: number): Promise<Restore> {
+  return removeRow(db, 'throw_analyses', id);
 }
 
 export async function saveCoaching(db: SQLiteDatabase, id: number, coaching: ThrowCoaching): Promise<void> {

@@ -17,6 +17,9 @@ type Props = {
   quiet?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
+  onPressIn?: () => void;
+  onLongPress?: () => void;
 };
 
 /** Hauteur d'une touche normale, réduite sur un écran bas. */
@@ -25,7 +28,18 @@ export function useKeyHeight(): number {
 }
 
 /** Touche de saisie. Se partage la largeur avec ses voisines. */
-export function Key({ label, onPress, size = 'normal', colors, quiet, disabled, accessibilityLabel }: Props) {
+export function Key({
+  label,
+  onPress,
+  size = 'normal',
+  colors,
+  quiet,
+  disabled,
+  accessibilityLabel,
+  accessibilityHint,
+  onPressIn,
+  onLongPress,
+}: Props) {
   const theme = useTheme();
   const keyHeight = useKeyHeight();
   const largeHeight = useCompact() ? 64 : 84;
@@ -37,8 +51,11 @@ export function Key({ label, onPress, size = 'normal', colors, quiet, disabled, 
     <Touch
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       disabled={disabled}
       onPress={onPress}
+      onPressIn={onPressIn}
+      onLongPress={onLongPress}
       pressedScale={0.9}
       style={[
         styles.key,

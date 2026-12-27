@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 export function useKeptList<T>(
   initial: readonly T[],
   keep: (db: SQLiteDatabase, list: readonly T[]) => Promise<void>,
-): { list: readonly T[]; add: (item: T) => void; undo: () => void } {
+): { list: readonly T[]; add: (item: T) => void; undo: () => void; cut: (length: number) => void } {
   const db = useSQLiteContext();
   const [list, setList] = useState(initial);
 
@@ -23,5 +23,7 @@ export function useKeptList<T>(
     list,
     add: (item) => setList((l) => [...l, item]),
     undo: () => setList((l) => l.slice(0, -1)),
+    /** Ne garde que le début. */
+    cut: (length) => setList((l) => l.slice(0, length)),
   };
 }

@@ -222,7 +222,7 @@ export const en: Texts = {
     together: 'With friends',
     cricketText: 'Close 20 to 15, then the bull',
     x01Text: 'First to reach zero',
-    togetherText: '2 to 4 players, taking turns on this phone.',
+    togetherText: '2 to 8 players, on your own or in teams, on this phone.',
     noDarts: 'No darts needed',
     checkoutsText: 'Find the way to the double',
     allDrills: 'All drills',
@@ -341,11 +341,19 @@ export const en: Texts = {
   match: {
     me: 'Me',
     player: (n) => `Player ${n}`,
+    players: 'Players',
+    playerCount: 'Number of players',
+    split: 'Teams',
+    teams: (sizes) =>
+      sizes.every((n) => n === 1) ? 'No teams' : sizes.length === 2 ? sizes.join(' v ') : `${sizes.length} teams`,
+    teamsHelp: (sizes) =>
+      sizes.every((n) => n === 1)
+        ? 'Everyone has their own score.'
+        : `${sizes.length > 2 ? `Teams of ${list([...new Set(sizes)].map(String))}. ` : ''}One score per team. Teams take turns, and so do the players within each team.`,
+    team: (n) => (n === 0 ? 'My team' : `Team ${n + 1}`),
+    shuffle: 'Shuffle the teams',
     opponents: 'Opponents',
     nameOf: (n) => `Name of player ${n}`,
-    remove: 'Remove',
-    removeName: (name) => `Remove ${name}`,
-    add: 'Add a player',
     sameName: 'Two players have the same name.',
     rules: 'Rules',
     scoring: { 'cut-throat': 'To others', standard: 'To yourself', none: 'No points' },
@@ -368,6 +376,7 @@ export const en: Texts = {
     whoStarts: 'Who throws first?',
     whoStartsLabel: 'Who throws first',
     starterText: 'After that, the first thrower changes every leg.',
+    starterTeams: 'After that, the first team changes every leg. Within a team, players throw in the order of the list.',
     willReplace: (names) => `This game will replace the one in progress against ${names}.`,
     begin: 'Start',
     ongoing: 'Game in progress',
@@ -378,9 +387,11 @@ export const en: Texts = {
     abandon: 'Abandon',
     abandonAnyway: 'Abandon anyway',
     turn: (name) => (name === null ? 'Your throw' : `${name} to throw`),
-    legWon: (name) => (name === null ? 'You win the leg' : `${name} wins the leg`),
+    legWon: (name, many) =>
+      name === null ? (many ? 'Your team wins the leg' : 'You win the leg') : `${name} ${many ? 'win' : 'wins'} the leg`,
     visitOf: (name, visit) => `${name}: ${visit}`,
-    won: (name) => (name === null ? 'You win the game!' : `${name} wins the game`),
+    won: (name, many) =>
+      name === null ? (many ? 'Your team wins the game!' : 'You win the game!') : `${name} ${many ? 'win' : 'wins'} the game`,
     rematch: 'Save and play again',
     rematchText: (name) =>
       `Next game, ${name === null ? 'you throw' : `${name} throws`} first. Only your own darts count towards your progress.`,
@@ -391,8 +402,51 @@ export const en: Texts = {
     nothing: 'nothing',
     busted: 'bust',
     pointsFor: (points, names) => `${points} to ${names}`,
-    you: 'you',
+    you: (many) => (many ? 'your team' : 'you'),
     closed: 'closed',
+  },
+
+  gestures: {
+    close: 'Close',
+    more: 'More info',
+    delete: 'Delete',
+    skip: 'Skip',
+    putBack: 'Put back',
+    abandon: 'Abandon',
+    play: 'Start',
+    playAgain: 'Play again',
+    open: 'See details',
+    result: 'See the result',
+    newGame: 'New game',
+    seeProgress: 'See my progress',
+    record: 'Best',
+    last: 'Last try',
+    runs: 'Tries',
+    neverPlayed: 'Not tried yet.',
+    games: 'Games',
+    bestAverage: 'Best average',
+    fewestDarts: 'Fewest darts',
+    noGames: 'Not played yet.',
+    rules: {
+      cricket: 'Three hits close a number: a double counts as two, a treble as three. You pick the rules before you play.',
+      x01: 'Everyone starts from 301, 501 or 701 and finishes on a double.',
+    },
+    film: 'Film three throws from the side: the app measures your elbow, your shoulder and your arm speed.',
+    deleted: { drill: 'Drill deleted', game: 'Game deleted', analysis: 'Analysis deleted' },
+    abandoned: { drill: 'Drill abandoned', game: 'Game abandoned' },
+    skipped: (title) => `Skipped “${title}”`,
+    restored: (title) => `“${title}” is back in your programme`,
+    failed: 'That didn’t work. Try again.',
+    holdHint: 'Hold and slide up for the double or treble',
+    undoVisit: 'Clear the whole visit',
+    tipsTitle: 'Gestures to go faster',
+    tips: [
+      'Swipe a row to the left to delete or skip it.',
+      'Hold your finger on a drill, a game or a result to find out more.',
+      'During a game, hold a number, then slide up to its double or treble.',
+      'Hold “Undo” to clear the whole visit.',
+    ],
+    gotIt: 'Got it',
   },
 
   callouts: {
@@ -401,7 +455,7 @@ export const en: Texts = {
     big: 'Great visit',
     marks: 'marks in one visit',
     leg: 'Leg',
-    legFor: (name) => (name === null ? 'It’s yours' : `It goes to ${name}`),
+    legFor: (name, many) => (name === null ? (many ? 'Your team takes it' : 'It’s yours') : `It goes to ${name}`),
   },
 
   progress: {
@@ -437,6 +491,9 @@ export const en: Texts = {
     bestNumbers: 'Your best',
     less: 'Show less',
     allNumbers: 'Show all numbers',
+    boardHint: 'Slide your finger over the board to read each number.',
+    numberRate: (target, hits, darts) => `${target}: ${hits} out of ${darts}, ${percent(hits / darts)}`,
+    numberMissing: (target, min) => `${target}: fewer than ${min} darts so far`,
   },
 
   session: {

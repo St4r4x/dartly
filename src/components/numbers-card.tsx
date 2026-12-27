@@ -18,19 +18,24 @@ const rate = (s: NumberStat) => s.hits / s.darts;
 export function NumbersCard({ logs, skill }: { logs: readonly DrillLog[]; skill: Skill }) {
   const { progress } = useTexts();
   const [all, setAll] = useState(false);
+  const [selected, setSelected] = useState<number | null>(null);
   const stats = numberStats(logs, skill);
   // Avec peu de numéros, les deux listes se recouperaient : une seule suffit, sans dessin.
   const many = stats.length > 2 * SHORT;
+  const describe = (segment: number) => {
+    const stat = stats.find((s) => s.target.segment === segment);
+    if (stat) return progress.numberRate(dartLabel(stat.target), stat.hits, stat.darts);
+    return progress.numberMissing(segment === 25 ? 'Bull' : String(segment), MIN_NUMBER_DARTS);
+  };
 
   return (
     <Card>
       <Text variant="heading">{progress.byNumber(skill)}</Text>
-      {stats.length === 0 && (
-        <Text color="textSecondary">{progress.byNumberEmpty(MIN_NUMBER_DARTS)}</Text>
-      )}
+      {stats.length === 0 && <Text color="textSecondary">{progress.byNumberEmpty(MIN_NUMBER_DARTS)}</Text>}
       {many && (
         <View style={styles.board}>
-          <RateBoard stats={stats} size={250} />
+          <RateBoard stats={stats} size={250} selected={selected} onSelect={setSelected} />
+          <Text variant="strong">{selected === null ? progress.boardHint : describe(selected)}</Text>
           <Text variant="caption" style={styles.legend}>
             {progress.boardLegend(MIN_NUMBER_DARTS)}
           </Text>
@@ -44,9 +49,7 @@ export function NumbersCard({ logs, skill }: { logs: readonly DrillLog[]; skill:
       ) : (
         <Numbers stats={stats} />
       )}
-      {many && (
-        <Button kind="plain" title={all ? progress.less : progress.allNumbers} onPress={() => setAll(!all)} />
-      )}
+      {many && <Button kind="plain" title={all ? progress.less : progress.allNumbers} onPress={() => setAll(!all)} />}
     </Card>
   );
 }

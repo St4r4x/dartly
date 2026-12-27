@@ -34,10 +34,18 @@ export type CricketSession = SessionBase & {
 };
 
 /**
- * Joueurs dans l'ordre de jeu, le propriétaire du téléphone en premier.
+ * Camps dans l'ordre de jeu, celui du propriétaire du téléphone en premier.
  * `average` est la moyenne par volée : en points au 501, en touches au Cricket.
  */
-export type MatchResult = { players: { name: string; legs: number; average: number }[] };
+export type MatchResult = { players: SideResult[] };
+
+export type SideResult = {
+  name: string;
+  legs: number;
+  average: number;
+  /** Joueurs d'une équipe. Absent quand le camp est un joueur seul. */
+  members?: { name: string; average: number }[];
+};
 
 export type Session = DrillSession | X01Session | CricketSession;
 export type NewSession = Omit<DrillSession, 'id'> | Omit<X01Session, 'id'> | Omit<CricketSession, 'id'>;
@@ -54,7 +62,8 @@ export function matchRecord(sessions: readonly Session[], kind: 'x01' | 'cricket
 export function describeMatch(match: MatchResult, t: Texts): { opponents: string; result: string } {
   const [me, ...others] = match.players;
   const score = others.length === 1 && me.legs + others[0].legs > 1 ? ([me.legs, others[0].legs] as const) : null;
-  return { opponents: t.list(others.map((p) => p.name)), result: t.session.result(isWon(match), score) };
+  const names = others.flatMap((side) => side.members?.map((m) => m.name) ?? [side.name]);
+  return { opponents: t.list(names), result: t.session.result(isWon(match), score) };
 }
 
 export type SkillStat = { rate: number; darts: number };

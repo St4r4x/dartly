@@ -8,7 +8,8 @@ import { haptics } from '@/components/effects/haptics';
 import { RollingNumber } from '@/components/effects/rolling-number';
 import { cricketCallout, matchCallout } from '@/components/effects/visit-effects';
 import { KeepAwake } from '@/components/keep-awake';
-import { Key, Screen, Text, useKeyHeight } from '@/components/ui';
+import { useSheet } from '@/components/sheet';
+import { Key, Screen, Text, Touch, useKeyHeight } from '@/components/ui';
 import { VisitSlots } from '@/components/visit-slots';
 import { Board, Fonts, MAX_CONTENT_WIDTH, Radius, Spacing, Tones } from '@/constants/theme';
 import {
@@ -21,8 +22,9 @@ import {
   isClosed,
   isUseful,
 } from '@/domain/darts/cricket';
-import { displayNames, legStarter, MAX_PLAYERS, playerLegs, replayMatch } from '@/domain/darts/match';
+import { legStarter, type Member, playerLegs, replayMatch, throwerOf } from '@/domain/darts/match';
 import { type Dart, dartLabel, isValidDart, MISS, type Multiplier } from '@/domain/darts/scoring';
+import { sideLabel, sideResult, sidesOf, whoIs } from '@/domain/darts/sides';
 import type { Texts } from '@/domain/i18n';
 import { useTexts } from '@/hooks/use-language';
 import { useMatchDarts } from '@/hooks/use-match-darts';
@@ -34,6 +36,7 @@ import type { OngoingMatch } from '@/storage/ongoing-match';
 
 import { announce } from './announce';
 import { MatchEnd } from './match-end';
+import { sideSheet } from './side-sheet';
 
 const MULTIPLIERS: Multiplier[] = [1, 2, 3];
 
@@ -43,33 +46,46 @@ const DIGIT_WIDTH = 0.5;
 export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; onRematch: (starter: number) => void }) {
   const t = useTexts();
   const { setup, cricket } = initial;
-  const names = displayNames(initial.names, t);
-  const { darts, play, undo } = useMatchDarts(initial);
   const { save, saving } = useSaveSession(null);
   const { callout, show } = useCallout();
   const tapCounts = useTapGuard();
   const { width } = useWindowDimensions();
+  const showSheet = useSheet();
+  const sides = sidesOf(initial, t);
   const replay = (list: readonly Dart[]) => replayMatch(cricketRules(cricket), setup, list);
+  const { darts, play, undo, undoVisit } = useMatchDarts(initial, (list) =>
+    replay(list).players.some((p) => p.current.length > 0),
+  );
   const match = replay(darts);
   const withPoints = cricket.scoring !== 'none';
+  const statsOf = (side: number, member?: Member) => cricketPlayerStats(playerLegs(match, side), member);
+  const membersOf = (side: number) =>
+    sides[side].length > 1
+      ? sides[side].map((_, at) => t.marksAverage(statsOf(side, { at, of: sides[side].length }).average))
+      : undefined;
 
   if (match.winner !== null) {
-    const stats = names.map((_, i) => cricketPlayerStats(playerLegs(match, i)));
+    const stats = sides.map((_, i) => statsOf(i));
+    // Seules ses propres fléchettes comptent dans les progrès du propriétaire du téléphone.
+    const mine = statsOf(0, { at: 0, of: sides[0].length });
     const nextStarter = legStarter(setup, match.legs.length);
     const result = {
       kind: 'cricket' as const,
-      darts: stats[0].darts,
-      average: stats[0].average,
-      match: { players: names.map((name, i) => ({ name, legs: match.wins[i], average: stats[i].average })) },
+      darts: mine.darts,
+      average: mine.average,
+      match: {
+        players: sides.map((side, i) => sideResult(side, match.wins[i], (member) => statsOf(i, member).average)),
+      },
     };
     return (
       <MatchEnd
-        names={names}
+        sides={sides}
         winner={match.winner}
         nextStarter={nextStarter}
         results={stats.map((s, i) => ({
           subtitle: t.legs(match.wins[i]) + (withPoints ? `, ${t.points(s.points)}` : ''),
           value: t.match.perVisit(t.marksAverage(s.average)),
+          members: membersOf(i),
         }))}
         saving={saving}
         onUndo={undo}
@@ -82,7 +98,7 @@ export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; on
   const throwOne = (dart: Dart) => {
     if (!tapCounts()) return;
     const after = replay([...darts, dart]);
-    const content = matchCallout(match, after, names, cricketCallout, t);
+    const content = matchCallout(match, after, sides, cricketCallout, t);
     if (content) show(content);
     const closing = CRICKET_TARGETS.some(
       (_, i) => isClosed(after.players[match.turn], i) && !isClosed(match.players[match.turn], i),
@@ -95,10 +111,10 @@ export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; on
   const { current } = match.players[match.turn];
   const legStarted = match.players.some((p) => p.visits.length > 0);
   // À quatre, les touches laissent plus de place aux joueurs. Le score rétrécit s'il ne tient toujours pas.
-  const crowded = names.length === MAX_PLAYERS;
+  const crowded = sides.length > 3;
   const keysWidth = crowded ? 150 : 176;
   const board = Math.min(width, MAX_CONTENT_WIDTH + 2 * Spacing.lg) - 2 * Spacing.lg;
-  const column = (board - keysWidth - names.length * Spacing.xs) / names.length - 2 * BORDER;
+  const column = (board - keysWidth - sides.length * Spacing.xs) / sides.length - 2 * BORDER;
   const digits = Math.max(...match.players.map((p) => String(p.points).length));
   const scoreSize = Math.min(32, Math.floor(column / (digits * DIGIT_WIDTH)));
   return (
@@ -108,7 +124,7 @@ export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; on
       hero={
         <>
           <Text style={styles.announce}>
-            {announce(match, names, (visit) => describeVisit(visit, names, cricket.scoring, t), t)}
+            {announce(match, sides, (visit) => describeVisit(visit, sides, cricket.scoring, t), t)}
           </Text>
           {/* Une volée compte toujours trois fléchettes, sauf celle qui gagne la manche. */}
           <VisitSlots darts={current} previous={legStarted ? darts.slice(-3) : undefined} />
@@ -116,14 +132,24 @@ export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; on
       }>
       <KeepAwake />
       <View style={styles.board}>
-        {names.map((name, i) => (
+        {sides.map((side, i) => (
           <PlayerColumn
-            key={name}
-            name={name}
+            key={side[0]}
+            name={throwerOf(match, sides, i)}
+            label={sideLabel(side)}
             player={match.players[i]}
             active={match.turn === i}
             scoreSize={withPoints ? scoreSize : null}
             legs={setup.legsToWin > 1 ? { won: match.wins[i], toWin: setup.legsToWin } : null}
+            onLongPress={() => {
+              const { average, darts } = statsOf(i);
+              showSheet(
+                sideSheet(side, membersOf(i), [
+                  { label: t.session.marksPerVisit, value: t.decimal(average) },
+                  { label: t.dartsLabel, value: String(darts) },
+                ]),
+              );
+            }}
           />
         ))}
         <View style={[styles.keys, { width: keysWidth }]}>
@@ -151,36 +177,53 @@ export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; on
       </View>
       <View style={styles.keyRow}>
         <Key label={t.pad.missOrOther} onPress={() => throwOne(MISS)} />
-        <Key label={t.undo} quiet disabled={darts.length === 0} onPress={undo} />
+        <Key
+          label={t.undo}
+          accessibilityHint={t.gestures.undoVisit}
+          quiet
+          disabled={darts.length === 0}
+          onPress={undo}
+          onLongPress={undoVisit}
+        />
       </View>
     </Screen>
   );
 }
 
-/** « 4 touches, 20 points pour Léa et Sam ». Regroupe les joueurs qui reçoivent autant de points. */
-function describeVisit({ marks, points }: CricketVisit, names: string[], scoring: CricketScoring, t: Texts): string {
+/** « 4 touches, 20 points pour Léa et Sam ». Regroupe les camps qui reçoivent autant de points. */
+function describeVisit({ marks, points }: CricketVisit, sides: string[][], scoring: CricketScoring, t: Texts): string {
   if (marks === 0) return t.match.nothing;
-  const gifts = [...new Set(points)].filter((value) => value > 0).map((value) => {
-    const receivers = names.map((name, i) => (i === 0 ? t.match.you : name)).filter((_, i) => points[i] === value);
-    return scoring === 'cut-throat' ? t.match.pointsFor(t.points(value), t.list(receivers)) : t.points(value);
-  });
+  const gifts = [...new Set(points)]
+    .filter((value) => value > 0)
+    .map((value) => {
+      const receivers = sides
+        .map((side, i) => (i === 0 ? t.match.you(whoIs(sides, 0, t)[1]) : sideLabel(side)))
+        .filter((_, i) => points[i] === value);
+      return scoring === 'cut-throat' ? t.match.pointsFor(t.points(value), t.list(receivers)) : t.points(value);
+    });
   return [t.hits(marks), ...gifts].join(', ');
 }
 
 function PlayerColumn({
   name,
+  label,
   player,
   active,
   scoreSize,
   legs,
+  onLongPress,
 }: {
+  /** Qui lance, ou lancera au prochain tour. */
   name: string;
+  /** Tout le camp. */
+  label: string;
   player: CricketState;
   active: boolean;
   /** null dans une partie sans points : l'en-tête affiche alors le nombre de cibles fermées. */
   scoreSize: number | null;
   /** null quand la partie se joue en une manche. */
   legs: { won: number; toWin: number } | null;
+  onLongPress: () => void;
 }) {
   const t = useTexts();
   const base = useTheme();
@@ -203,10 +246,12 @@ function PlayerColumn({
             transitionDuration: duration(220),
           },
         ]}>
-        <View
-          accessible
-          accessibilityLabel={`${name}, ${summary}${legs ? `, ${t.legs(legs.won)}` : ''}`}
+        <Touch
+          accessibilityRole="button"
+          accessibilityLabel={`${label}, ${summary}${legs ? `, ${t.legs(legs.won)}` : ''}`}
+          accessibilityHint={t.gestures.more}
           accessibilityState={{ selected: active }}
+          onLongPress={onLongPress}
           style={styles.header}>
           {/* Colonne étroite : des points de suspension prendraient la place de deux lettres. */}
           <Text
@@ -227,12 +272,12 @@ function PlayerColumn({
               {'●'.repeat(legs.won) + '○'.repeat(legs.toWin - legs.won)}
             </Text>
           )}
-        </View>
+        </Touch>
         {CRICKET_TARGETS.map((segment, i) => (
           <View
             key={segment}
             accessible
-            accessibilityLabel={`${name}, ${segment === 25 ? 'bull' : segment}, ${
+            accessibilityLabel={`${label}, ${segment === 25 ? 'bull' : segment}, ${
               isClosed(player, i) ? t.match.closed : t.hits(player.marks[i])
             }`}
             style={[styles.cell, { height: rowHeight }]}>

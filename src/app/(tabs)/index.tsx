@@ -8,6 +8,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { MiniBoard } from '@/components/board/mini-board';
 import { Appear } from '@/components/effects/appear';
 import { GoalHero } from '@/components/goal-hero';
+import { GestureTips } from '@/components/gesture-tips';
 import { InstallCard } from '@/components/install-card';
 import { itemHref, PlanRows } from '@/components/plan-rows';
 import { UpdateCard } from '@/components/update-card';
@@ -16,30 +17,36 @@ import { Spacing, Tones } from '@/constants/theme';
 import { asPlayed } from '@/domain/coaching/aims';
 import { describeReason, isSettled, isStarted, itemTitle, nextSession, type Plan, type PlanItem } from '@/domain/coaching/plan';
 import { recentAverage, type Session, skillStats } from '@/domain/darts/sessions';
+import { useInfoSheets } from '@/hooks/use-info-sheets';
 import { useTexts } from '@/hooks/use-language';
 import { useQuery } from '@/hooks/use-query';
+import { useRemoval } from '@/hooks/use-removal';
 import { useTapGuard } from '@/hooks/use-tap-guard';
 import { useTheme } from '@/hooks/use-theme';
 import { getGoal } from '@/storage/goal';
 import { getCurrentPlan, listDoneItemIds, refreshCurrentPlan, skipPlanItem } from '@/storage/plans';
 import { getProfile } from '@/storage/profile';
+import { readSetting, writeSetting } from '@/storage/settings';
 import { listSessions } from '@/storage/sessions';
 
 async function loadToday(db: SQLiteDatabase) {
   const plan = await getCurrentPlan(db);
-  const [done, sessions, goal, { saved }] = [
+  const [done, sessions, goal, { saved }, tipsSeen] = [
     await listDoneItemIds(db),
     await listSessions(db),
     await getGoal(db),
     await getProfile(db),
+    await readSetting<boolean>(db, 'gestures-seen'),
   ];
-  return { plan, done, sessions, goal, profileSaved: saved };
+  return { plan, done, sessions, goal, profileSaved: saved, tipsSeen };
 }
 
 export default function TodayScreen() {
   const db = useSQLiteContext();
   const t = useTexts();
   const { data, reload } = useQuery(loadToday);
+  const remove = useRemoval(reload);
+  const sheets = useInfoSheets(data?.sessions ?? []);
 
   const settings = (
     <Link href="/settings" asChild>
@@ -50,13 +57,22 @@ export default function TodayScreen() {
   );
   if (!data) return <Screen tone="green" tabTitle={t.screens.today} headerRight={settings} />;
 
-  const { plan, done, sessions, goal, profileSaved } = data;
+  const { plan, done, sessions, goal, profileSaved, tipsSeen } = data;
   const next = nextSession(plan, done);
   const items = next?.items.map((item) => asPlayed(item, sessions)) ?? [];
   const upcoming = items.find((item) => !isSettled(item, done));
   const stats = skillStats(sessions);
   const average = recentAverage(sessions);
   const orNone = (value: string | null) => value ?? '–';
+  const level = [
+    { metric: 'average' as const, label: t.averageLabel, value: orNone(average === null ? null : t.decimal(average)) },
+    { metric: 'doubles' as const, label: t.skills.doubles, value: orNone(stats.doubles && t.percent(stats.doubles.rate)) },
+    { metric: 'triples' as const, label: t.skills.triples, value: orNone(stats.triples && t.percent(stats.triples.rate)) },
+  ];
+  const skip = (item: PlanItem, skipped: boolean) => {
+    const title = itemTitle(item, t);
+    return remove(skipped ? t.gestures.skipped(title) : t.gestures.restored(title), () => skipPlanItem(db, item.id, skipped));
+  };
 
   return (
     <Screen
@@ -78,6 +94,15 @@ export default function TodayScreen() {
       }>
       <UpdateCard />
       <InstallCard />
+      {profileSaved && !tipsSeen && (
+        <GestureTips>
+          <Button
+            kind="secondary"
+            title={t.gestures.gotIt}
+            onPress={() => writeSetting(db, 'gestures-seen', true).then(reload)}
+          />
+        </GestureTips>
+      )}
       {next && upcoming ? (
         <Appear>
           <Card>
@@ -85,7 +110,7 @@ export default function TodayScreen() {
               <Text variant="title">{t.plan.sessionOn(plan.sessions.indexOf(next) + 1, next.focus)}</Text>
               <Text variant="caption">{t.today.about(items.reduce((n, i) => n + i.minutes, 0))}</Text>
             </View>
-            <PlanRows items={items} sessions={sessions} done={done} />
+            <PlanRows items={items} sessions={sessions} done={done} onSkip={skip} />
             <Link href={itemHref(upcoming)} asChild>
               <Button
                 // Un seul bouton jaune à la fois : l'objectif ou le profil passent d'abord.
@@ -93,7 +118,7 @@ export default function TodayScreen() {
                 title={isStarted(next, done) ? t.today.carryOn : t.today.start}
               />
             </Link>
-            <SkipButton item={upcoming} onSkip={() => skipPlanItem(db, upcoming.id).then(reload)} />
+            <SkipButton item={upcoming} onSkip={() => skip(upcoming, true)} />
           </Card>
         </Appear>
       ) : (
@@ -107,17 +132,19 @@ export default function TodayScreen() {
         <Card tone="black">
           <Text variant="heading">{t.today.level}</Text>
           <StatRow
-            stats={[
-              { label: t.averageLabel, value: orNone(average === null ? null : t.decimal(average)) },
-              { label: t.skills.doubles, value: orNone(stats.doubles && t.percent(stats.doubles.rate)) },
-              { label: t.skills.triples, value: orNone(stats.triples && t.percent(stats.triples.rate)) },
-            ]}
+            stats={level.map(({ metric, ...stat }) => ({ ...stat, onPress: () => sheets.metric(metric, stat.value) }))}
           />
         </Card>
       </Appear>
 
       <Appear order={2}>
-        <WeekCard plan={plan} sessions={sessions} done={done} onRefresh={() => refreshCurrentPlan(db).then(reload)} />
+        <WeekCard
+          plan={plan}
+          sessions={sessions}
+          done={done}
+          onSkip={skip}
+          onRefresh={() => refreshCurrentPlan(db).then(reload)}
+        />
       </Appear>
     </Screen>
   );
@@ -135,11 +162,13 @@ function WeekCard({
   plan,
   sessions,
   done,
+  onSkip,
   onRefresh,
 }: {
   plan: Plan;
   sessions: Session[];
   done: ReadonlySet<string>;
+  onSkip: (item: PlanItem, skipped: boolean) => void;
   onRefresh: () => Promise<void>;
 }) {
   const t = useTexts();
@@ -164,7 +193,12 @@ function WeekCard({
             />
             {open === session.id && (
               <View style={styles.items}>
-                <PlanRows items={session.items.map((item) => asPlayed(item, sessions))} sessions={sessions} done={done} />
+                <PlanRows
+                  items={session.items.map((item) => asPlayed(item, sessions))}
+                  sessions={sessions}
+                  done={done}
+                  onSkip={onSkip}
+                />
               </View>
             )}
           </Fragment>

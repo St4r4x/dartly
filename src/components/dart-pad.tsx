@@ -2,31 +2,32 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
-import { type Dart, dartLabel, MISS, type Multiplier } from '@/domain/darts/scoring';
+import { type Dart, MISS, type Multiplier } from '@/domain/darts/scoring';
 import { useTapGuard } from '@/hooks/use-tap-guard';
 import { useTexts } from '@/hooks/use-language';
 import { useTheme } from '@/hooks/use-theme';
 
-import { zoneColors } from './board/geometry';
+import { NumberKey } from './number-key';
 import { Key, Segmented } from './ui';
-
 
 const ROWS = [0, 1, 2, 3].map((row) => Array.from({ length: 5 }, (_, i) => 20 - row * 5 - i));
 
 type Props = {
   onDart: (dart: Dart) => void;
   onUndo: () => void;
+  /** Efface toute la volée, par un appui long. */
+  onUndoVisit: () => void;
   canUndo: boolean;
   /** Touche de validation, à la place de « Raté » : sert à composer un chemin sans rien lancer. */
   submit?: { label: string; onPress: () => void; primary: boolean };
 };
 
 /**
- * Saisie fléchette par fléchette. Chaque touche a la couleur de sa zone sur la cible.
+ * Saisie fléchette par fléchette. Chaque touche a la couleur de sa zone sur la cible, et cache le double et le triple.
  * Le multiplicateur revient à « Simple » après chaque appui.
  */
-export function DartPad({ onDart, onUndo, canUndo, submit }: Props) {
-  const { pad, undo } = useTexts();
+export function DartPad({ onDart, onUndo, onUndoVisit, canUndo, submit }: Props) {
+  const { gestures, pad, undo } = useTexts();
   const theme = useTheme();
   const [multiplier, setMultiplier] = useState<Multiplier>(1);
   const tapCounts = useTapGuard();
@@ -35,7 +36,6 @@ export function DartPad({ onDart, onUndo, canUndo, submit }: Props) {
     onDart(dart);
     setMultiplier(1);
   };
-  const bull: Dart = { segment: 25, multiplier: multiplier === 2 ? 2 : 1 };
 
   return (
     <View style={styles.pad}>
@@ -52,19 +52,21 @@ export function DartPad({ onDart, onUndo, canUndo, submit }: Props) {
       {ROWS.map((row) => (
         <View key={row[0]} style={styles.row}>
           {row.map((segment) => (
-            <Key
-              key={segment}
-              label={dartLabel({ segment, multiplier })}
-              colors={zoneColors({ segment, multiplier })}
-              onPress={() => press({ segment, multiplier })}
-            />
+            <NumberKey key={segment} segment={segment} multiplier={multiplier} onDart={press} />
           ))}
         </View>
       ))}
       <View style={styles.row}>
-        <Key label={dartLabel(bull)} colors={zoneColors(bull)} disabled={multiplier === 3} onPress={() => press(bull)} />
+        <NumberKey segment={25} multiplier={multiplier === 2 ? 2 : 1} disabled={multiplier === 3} onDart={press} />
         {!submit && <Key label={pad.miss} onPress={() => press(MISS)} />}
-        <Key label={undo} quiet disabled={!canUndo} onPress={onUndo} />
+        <Key
+          label={undo}
+          accessibilityHint={gestures.undoVisit}
+          quiet
+          disabled={!canUndo}
+          onPress={onUndo}
+          onLongPress={onUndoVisit}
+        />
         {submit && (
           <Key
             label={submit.label}

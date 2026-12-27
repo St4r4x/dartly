@@ -217,9 +217,9 @@ export function keepStarted(plan: Plan, fresh: Plan, doneItemIds: ReadonlySet<st
   return { ...fresh, sessions: sessions.map(({ session }) => session) };
 }
 
-/** Marque un élément comme passé : la séance peut continuer sans lui. */
-export function skipItem(plan: Plan, itemId: string): Plan {
-  const skip = (item: PlanItem) => (item.id === itemId ? { ...item, skipped: true } : item);
+/** Marque un élément comme passé : la séance peut continuer sans lui. `skipped` à faux le remet au programme. */
+export function skipItem(plan: Plan, itemId: string, skipped = true): Plan {
+  const skip = (item: PlanItem) => (item.id === itemId ? { ...item, skipped } : item);
   return { ...plan, sessions: plan.sessions.map((s) => ({ ...s, items: s.items.map(skip) })) };
 }
 
