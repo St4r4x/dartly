@@ -164,10 +164,15 @@ export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; on
             onLongPress={() => {
               const { average, darts } = statsOf(i);
               showSheet(
-                sideSheet(side, membersOf(i), [
-                  { label: t.session.marksPerVisit, value: t.decimal(average) },
-                  { label: t.dartsLabel, value: String(darts) },
-                ]),
+                sideSheet(
+                  side,
+                  membersOf(i),
+                  [
+                    { label: t.session.marksPerVisit, value: t.decimal(average) },
+                    { label: t.dartsLabel, value: String(darts) },
+                  ],
+                  t,
+                ),
               );
             }}
           />

@@ -413,6 +413,7 @@ export const fr = {
         : `${sizes.length > 2 ? `Équipes de ${list([...new Set(sizes)].map(String))}. ` : ''}Un seul score par équipe. Les équipes jouent à tour de rôle, et chacun lance à son tour dans la sienne.`,
     team: (n: number) => (n === 0 ? 'Mon équipe' : `Équipe ${n + 1}`),
     shuffle: 'Mélanger les équipes',
+    memberResult: (name: string, result: string) => `${name} : ${result}`,
     opponents: 'Adversaires',
     nameOf: (n: number) => `Prénom du joueur ${n}`,
     sameName: 'Deux joueurs ont le même prénom.',

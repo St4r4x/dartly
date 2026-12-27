@@ -125,11 +125,16 @@ export function X01Match({ initial, onRematch }: { initial: OngoingMatch; onRema
                   legs={setup.legsToWin > 1 ? match.wins[i] : null}
                   onLongPress={() =>
                     showSheet(
-                      sideSheet(sides[i], membersOf(i), [
-                        { label: t.averageLabel, value: t.decimal(stats[i].average) },
-                        { label: t.x01.best, value: String(stats[i].best) },
-                        { label: t.dartsLabel, value: String(stats[i].darts) },
-                      ]),
+                      sideSheet(
+                        sides[i],
+                        membersOf(i),
+                        [
+                          { label: t.averageLabel, value: t.decimal(stats[i].average) },
+                          { label: t.x01.best, value: String(stats[i].best) },
+                          { label: t.dartsLabel, value: String(stats[i].darts) },
+                        ],
+                        t,
+                      ),
                     )
                   }
                 />

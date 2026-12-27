@@ -353,6 +353,7 @@ export const en: Texts = {
         : `${sizes.length > 2 ? `Teams of ${list([...new Set(sizes)].map(String))}. ` : ''}One score per team. Teams take turns, and so do the players within each team.`,
     team: (n) => (n === 0 ? 'My team' : `Team ${n + 1}`),
     shuffle: 'Shuffle the teams',
+    memberResult: (name, result) => `${name}: ${result}`,
     opponents: 'Opponents',
     nameOf: (n) => `Name of player ${n}`,
     sameName: 'Two players have the same name.',

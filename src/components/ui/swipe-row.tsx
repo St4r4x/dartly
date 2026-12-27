@@ -118,11 +118,14 @@ function Action({ action, translation, onPress, onArmed }: ActionProps) {
     transform: [{ scale: interpolate(translation.get(), [-FULL_SWIPE, -FULL_SWIPE + 24], [1.15, 1], 'clamp') }],
   }));
   return (
-    <View style={styles.slot}>
+    // Caché aux lecteurs d'écran, qui trouvent l'action dans le menu de la ligne et dans sa fiche.
+    <View
+      aria-hidden
+      importantForAccessibility="no-hide-descendants"
+      style={styles.slot}>
       <Animated.View style={[styles.action, follow]}>
         <Touch
-          accessibilityRole="button"
-          accessibilityLabel={action.label}
+          focusable={false}
           onPress={onPress}
           style={[styles.button, { backgroundColor: color }]}>
           <Animated.View style={[styles.face, grow]}>
