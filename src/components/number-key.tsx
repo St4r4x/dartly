@@ -6,6 +6,8 @@ import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import { Board, Radius } from '@/constants/theme';
 import { type Dart, dartLabel, isValidDart, type Multiplier } from '@/domain/darts/scoring';
 import { useTexts } from '@/hooks/use-language';
+import { useScrollLock } from '@/hooks/use-scroll-lock';
+import { ignoreNextClick } from '@/services/next-click';
 
 import { zoneColors } from './board/geometry';
 import { haptics } from './effects/haptics';
@@ -18,20 +20,25 @@ const STEP = 40;
 /** S'écarter autant sur le côté annule. */
 const CANCEL = 90;
 
-type Props = { segment: number; multiplier: Multiplier; disabled?: boolean; onDart: (dart: Dart) => void };
+type Props = {
+  segment: number;
+  multiplier: Multiplier;
+  disabled?: boolean;
+  quiet?: boolean;
+  onDart: (dart: Dart) => void;
+};
 
 /**
  * Touche d'un numéro. Un appui note la fléchette avec le multiplicateur choisi.
  * Doigt maintenu, une bulle s'ouvre : on monte vers le double puis le triple, et on lâche.
  */
-export function NumberKey({ segment, multiplier, disabled, onDart }: Props) {
+export function NumberKey({ segment, multiplier, disabled, quiet, onDart }: Props) {
   const t = useTexts();
   const still = useReducedMotion();
   /** Choix de la bulle, null si le doigt s'est écarté, undefined si elle est fermée. */
   const [choice, setChoice] = useState<Multiplier | null>();
+  const { area, lock } = useScrollLock();
   const latest = useRef<Multiplier | null>(null);
-  // Un navigateur envoie encore un clic quand le doigt se lève : il ne doit pas noter une deuxième fléchette.
-  const held = useRef(false);
 
   const choices = ([3, 2, 1] as const).filter((m) => isValidDart({ segment, multiplier: m }));
   const highest = choices[0];
@@ -47,7 +54,9 @@ export function NumberKey({ segment, multiplier, disabled, onDart }: Props) {
     enabled: !disabled,
     activateAfterLongPress: HOLD_MS,
     onActivate: () => {
-      held.current = true;
+      // Le clic du doigt qui se lève noterait une deuxième fléchette.
+      ignoreNextClick();
+      lock(true);
       latest.current = multiplier;
       haptics.hit();
       setChoice(multiplier);
@@ -59,38 +68,43 @@ export function NumberKey({ segment, multiplier, disabled, onDart }: Props) {
     onDeactivate: (e) => {
       if (!e.canceled && latest.current !== null) onDart({ segment, multiplier: latest.current });
     },
-    onFinalize: () => setChoice(undefined),
+    onFinalize: () => {
+      lock(false);
+      setChoice(undefined);
+    },
   });
 
   return (
-    <GestureDetector gesture={hold}>
-      <View collapsable={false} style={styles.place}>
-        <Key
-          label={dartLabel({ segment, multiplier })}
-          accessibilityHint={t.gestures.holdHint}
-          colors={zoneColors({ segment, multiplier })}
-          disabled={disabled}
-          onPressIn={() => (held.current = false)}
-          onPress={() => !held.current && onDart({ segment, multiplier })}
-        />
-        {choice !== undefined && (
-          <Animated.View pointerEvents="none" style={[styles.bubble, !still && motion.open]}>
-            {choices.map((m) => {
-              const { fill, ink } = zoneColors({ segment, multiplier: m });
-              return (
-                <View
-                  key={m}
-                  style={[styles.choice, { backgroundColor: fill }, m === choice ? styles.chosen : styles.other]}>
-                  <Text variant="heading" style={{ color: ink }}>
-                    {dartLabel({ segment, multiplier: m })}
-                  </Text>
-                </View>
-              );
-            })}
-          </Animated.View>
-        )}
-      </View>
-    </GestureDetector>
+    <View {...area} style={styles.place}>
+      <GestureDetector gesture={hold}>
+        <View collapsable={false} style={styles.place}>
+          <Key
+            label={dartLabel({ segment, multiplier })}
+            accessibilityHint={t.gestures.holdHint}
+            colors={zoneColors({ segment, multiplier })}
+            disabled={disabled}
+            quiet={quiet}
+            onPress={() => onDart({ segment, multiplier })}
+          />
+          {choice !== undefined && (
+            <Animated.View pointerEvents="none" style={[styles.bubble, !still && motion.open]}>
+              {choices.map((m) => {
+                const { fill, ink } = zoneColors({ segment, multiplier: m });
+                return (
+                  <View
+                    key={m}
+                    style={[styles.choice, { backgroundColor: fill }, m === choice ? styles.chosen : styles.other]}>
+                    <Text variant="heading" style={{ color: ink }}>
+                      {dartLabel({ segment, multiplier: m })}
+                    </Text>
+                  </View>
+                );
+              })}
+            </Animated.View>
+          )}
+        </View>
+      </GestureDetector>
+    </View>
   );
 }
 

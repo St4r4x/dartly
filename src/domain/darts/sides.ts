@@ -1,5 +1,13 @@
 import type { Texts } from '../i18n';
-import { displayNames, type MatchState, type PlayerBase, splitSides, type Teams, throwerOf } from './match';
+import {
+  displayNames,
+  MAX_PLAYERS,
+  type MatchState,
+  type PlayerBase,
+  splitSides,
+  type Teams,
+  throwerOf,
+} from './match';
 import type { SideResult } from './sessions';
 
 /** Joueurs d'une partie enregistrée. `teams` manque dans celles d'avant les équipes : chacun jouait pour soi. */
@@ -16,6 +24,12 @@ export const opponentsOf = (lineup: Lineup): string[] => lineup.names.slice(team
 
 /** Nom court d'un camp : « Léa », ou « Léa + Sam » pour une équipe. */
 export const sideLabel = (side: readonly string[]): string => side.join(' + ');
+
+/** Prénom pour une colonne étroite : « Joueur 3 » y perdrait son numéro. */
+export function shortName(name: string, t: Texts): string {
+  for (let n = 2; n <= MAX_PLAYERS; n++) if (name === t.match.player(n)) return t.match.playerShort(n);
+  return name;
+}
 
 /** Comment parler d'un camp : pas de prénom pour celui du propriétaire du téléphone, à qui l'app s'adresse. */
 export const whoIs = (sides: readonly string[][], side: number, t: Texts): [name: string | null, many: boolean] => [

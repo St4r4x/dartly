@@ -4,6 +4,7 @@ import Animated from 'react-native-reanimated';
 
 import { haptics } from '@/components/effects/haptics';
 import { useDuration } from '@/hooks/use-duration';
+import { ignoreNextClick } from '@/services/next-click';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -28,6 +29,7 @@ export function Touch({ style, pressedScale = 0.96, onPressIn, onPressOut, onLon
         onLongPress &&
         ((e) => {
           haptics.hit();
+          ignoreNextClick();
           onLongPress(e);
         })
       }

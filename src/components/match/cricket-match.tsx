@@ -3,6 +3,7 @@ import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, Line } from 'react-native-svg';
 
 import { zoneColors } from '@/components/board/geometry';
+import { DartPad } from '@/components/dart-pad';
 import { Callout, useCallout } from '@/components/effects/callout';
 import { haptics } from '@/components/effects/haptics';
 import { RollingNumber } from '@/components/effects/rolling-number';
@@ -24,7 +25,7 @@ import {
 } from '@/domain/darts/cricket';
 import { legStarter, type Member, playerLegs, replayMatch, throwerOf } from '@/domain/darts/match';
 import { type Dart, dartLabel, isValidDart, MISS, type Multiplier } from '@/domain/darts/scoring';
-import { sideLabel, sideResult, sidesOf, whoIs } from '@/domain/darts/sides';
+import { shortName, sideLabel, sideResult, sidesOf, whoIs } from '@/domain/darts/sides';
 import type { Texts } from '@/domain/i18n';
 import { useTexts } from '@/hooks/use-language';
 import { useMatchDarts } from '@/hooks/use-match-darts';
@@ -38,6 +39,11 @@ import { announce } from './announce';
 import { MatchEnd } from './match-end';
 import { sideSheet } from './side-sheet';
 
+/** Touches sous le tableau, à plus de quatre joueurs. */
+const PAD_ROWS = [
+  [20, 19, 18, 17],
+  [16, 15, 25],
+];
 const MULTIPLIERS: Multiplier[] = [1, 2, 3];
 
 /** Largeur d'un chiffre du score pour une taille de 1, avec un peu d'air. */
@@ -51,6 +57,7 @@ export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; on
   const tapCounts = useTapGuard();
   const { width } = useWindowDimensions();
   const showSheet = useSheet();
+  const keyHeight = useKeyHeight();
   const sides = sidesOf(initial, t);
   const replay = (list: readonly Dart[]) => replayMatch(cricketRules(cricket), setup, list);
   const { darts, play, undo, undoVisit } = useMatchDarts(initial, (list) =>
@@ -110,9 +117,11 @@ export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; on
 
   const { current } = match.players[match.turn];
   const legStarted = match.players.some((p) => p.visits.length > 0);
-  // À quatre, les touches laissent plus de place aux joueurs. Le score rétrécit s'il ne tient toujours pas.
-  const crowded = sides.length > 3;
-  const keysWidth = crowded ? 150 : 176;
+  // À quatre, les touches laissent plus de place aux joueurs. Au-delà, elles passent sous le tableau.
+  // Le score rétrécit s'il ne tient toujours pas.
+  const keysBelow = sides.length > 4;
+  const keysWidth = keysBelow ? 34 : sides.length > 3 ? 150 : 176;
+  const rowHeight = keysBelow ? Math.round(keyHeight * 0.6) : keyHeight;
   const board = Math.min(width, MAX_CONTENT_WIDTH + 2 * Spacing.lg) - 2 * Spacing.lg;
   const column = (board - keysWidth - sides.length * Spacing.xs) / sides.length - 2 * BORDER;
   const digits = Math.max(...match.players.map((p) => String(p.points).length));
@@ -132,13 +141,24 @@ export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; on
       }>
       <KeepAwake />
       <View style={styles.board}>
+        {keysBelow && (
+          <View aria-hidden style={[styles.keys, { width: keysWidth }]}>
+            <View style={styles.header} />
+            {CRICKET_TARGETS.map((segment) => (
+              <View key={segment} style={[styles.cell, { height: rowHeight }]}>
+                <Text variant="heading">{dartLabel({ segment, multiplier: 1 })}</Text>
+              </View>
+            ))}
+          </View>
+        )}
         {sides.map((side, i) => (
           <PlayerColumn
             key={side[0]}
-            name={throwerOf(match, sides, i)}
+            name={shortName(throwerOf(match, sides, i), t)}
             label={sideLabel(side)}
             player={match.players[i]}
             active={match.turn === i}
+            rowHeight={rowHeight}
             scoreSize={withPoints ? scoreSize : null}
             legs={setup.legsToWin > 1 ? { won: match.wins[i], toWin: setup.legsToWin } : null}
             onLongPress={() => {
@@ -152,40 +172,60 @@ export function CricketMatch({ initial, onRematch }: { initial: OngoingMatch; on
             }}
           />
         ))}
-        <View style={[styles.keys, { width: keysWidth }]}>
-          <View style={styles.header} />
-          {CRICKET_TARGETS.map((segment, target) => (
-            <View key={segment} style={styles.keyRow}>
-              {MULTIPLIERS.map((multiplier) => {
-                const dart = { segment, multiplier };
-                return isValidDart(dart) ? (
-                  <Key
-                    key={multiplier}
-                    label={dartLabel(dart)}
-                    // La touche reste utilisable : la fléchette compte, même sans effet.
-                    quiet={!isUseful(cricket, match.players, match.turn, target)}
-                    colors={zoneColors(dart)}
-                    onPress={() => throwOne(dart)}
-                  />
-                ) : (
-                  <View key={multiplier} style={styles.noKey} />
-                );
-              })}
-            </View>
-          ))}
-        </View>
+        {!keysBelow && (
+          <View style={[styles.keys, { width: keysWidth }]}>
+            <View style={styles.header} />
+            {CRICKET_TARGETS.map((segment, target) => (
+              <View key={segment} style={styles.keyRow}>
+                {MULTIPLIERS.map((multiplier) => {
+                  const dart = { segment, multiplier };
+                  return isValidDart(dart) ? (
+                    <Key
+                      key={multiplier}
+                      label={dartLabel(dart)}
+                      // La touche reste utilisable : la fléchette compte, même sans effet.
+                      quiet={!isUseful(cricket, match.players, match.turn, target)}
+                      colors={zoneColors(dart)}
+                      onPress={() => throwOne(dart)}
+                    />
+                  ) : (
+                    <View key={multiplier} style={styles.noKey} />
+                  );
+                })}
+              </View>
+            ))}
+          </View>
+        )}
       </View>
-      <View style={styles.keyRow}>
-        <Key label={t.pad.missOrOther} onPress={() => throwOne(MISS)} />
-        <Key
-          label={t.undo}
-          accessibilityHint={t.gestures.undoVisit}
-          quiet
-          disabled={darts.length === 0}
-          onPress={undo}
-          onLongPress={undoVisit}
+      {keysBelow ? (
+        <DartPad
+          rows={PAD_ROWS}
+          isUseless={(segment) =>
+            !isUseful(
+              cricket,
+              match.players,
+              match.turn,
+              CRICKET_TARGETS.findIndex((target) => target === segment),
+            )
+          }
+          onDart={throwOne}
+          onUndo={undo}
+          onUndoVisit={undoVisit}
+          canUndo={darts.length > 0}
         />
-      </View>
+      ) : (
+        <View style={styles.keyRow}>
+          <Key label={t.pad.missOrOther} onPress={() => throwOne(MISS)} />
+          <Key
+            label={t.undo}
+            accessibilityHint={t.gestures.undoVisit}
+            quiet
+            disabled={darts.length === 0}
+            onPress={undo}
+            onLongPress={undoVisit}
+          />
+        </View>
+      )}
     </Screen>
   );
 }
@@ -209,6 +249,7 @@ function PlayerColumn({
   label,
   player,
   active,
+  rowHeight,
   scoreSize,
   legs,
   onLongPress,
@@ -219,6 +260,8 @@ function PlayerColumn({
   label: string;
   player: CricketState;
   active: boolean;
+  /** Chaque case fait face à sa rangée de touches. */
+  rowHeight: number;
   /** null dans une partie sans points : l'en-tête affiche alors le nombre de cibles fermées. */
   scoreSize: number | null;
   /** null quand la partie se joue en une manche. */
@@ -228,8 +271,6 @@ function PlayerColumn({
   const t = useTexts();
   const base = useTheme();
   const duration = useDuration();
-  // Chaque case fait face à sa rangée de touches.
-  const rowHeight = useKeyHeight();
   const theme = active ? Tones.green : base;
   const closed = CRICKET_TARGETS.filter((_, i) => isClosed(player, i)).length;
   const summary = scoreSize !== null ? t.points(player.points) : t.outOf(closed, CRICKET_TARGETS.length);
@@ -281,7 +322,7 @@ function PlayerColumn({
               isClosed(player, i) ? t.match.closed : t.hits(player.marks[i])
             }`}
             style={[styles.cell, { height: rowHeight }]}>
-            <Mark key={player.marks[i]} count={player.marks[i]} />
+            <Mark key={player.marks[i]} count={player.marks[i]} size={Math.min(34, rowHeight - 4)} />
           </View>
         ))}
       </Animated.View>
@@ -290,7 +331,7 @@ function PlayerColumn({
 }
 
 /** Notation habituelle du Cricket : une barre, une croix, puis une croix cerclée quand c'est fermé. */
-function Mark({ count }: { count: number }) {
+function Mark({ count, size }: { count: number; size: number }) {
   const theme = useTheme();
   const still = useReducedMotion();
   if (count === 0) return null;
@@ -298,7 +339,7 @@ function Mark({ count }: { count: number }) {
   const line = { stroke: closed ? theme.background : theme.text, strokeWidth: 3.4, strokeLinecap: 'round' } as const;
   return (
     <Animated.View style={!still && drawn.mark}>
-      <Svg width={34} height={34} viewBox="0 0 30 30">
+      <Svg width={size} height={size} viewBox="0 0 30 30">
         {closed && <Circle cx={15} cy={15} r={14} fill={theme.text} />}
         <Line x1={9.5} y1={20.5} x2={20.5} y2={9.5} {...line} />
         {count >= 2 && <Line x1={9.5} y1={9.5} x2={20.5} y2={20.5} {...line} />}

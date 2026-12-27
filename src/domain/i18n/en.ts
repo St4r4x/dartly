@@ -341,14 +341,15 @@ export const en: Texts = {
   match: {
     me: 'Me',
     player: (n) => `Player ${n}`,
+    playerShort: (n) => `P${n}`,
     players: 'Players',
     playerCount: 'Number of players',
     split: 'Teams',
     teams: (sizes) =>
-      sizes.every((n) => n === 1) ? 'No teams' : sizes.length === 2 ? sizes.join(' v ') : `${sizes.length} teams`,
+      sizes.every((n) => n === 1) ? 'None' : sizes.length === 2 ? sizes.join(' v ') : `${sizes.length} teams`,
     teamsHelp: (sizes) =>
       sizes.every((n) => n === 1)
-        ? 'Everyone has their own score.'
+        ? 'Everyone for themselves, with their own score.'
         : `${sizes.length > 2 ? `Teams of ${list([...new Set(sizes)].map(String))}. ` : ''}One score per team. Teams take turns, and so do the players within each team.`,
     team: (n) => (n === 0 ? 'My team' : `Team ${n + 1}`),
     shuffle: 'Shuffle the teams',

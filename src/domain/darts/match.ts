@@ -3,24 +3,23 @@ import type { Dart } from './scoring';
 import { newX01, throwDart, type X01State, x01Turns } from './x01';
 
 export const MAX_PLAYERS = 8;
-/** Camps qui tiennent côte à côte sur un téléphone : des joueurs seuls, ou des équipes. */
-const MAX_SIDES = 4;
+const MAX_TEAMS = 4;
 
 /** Taille de chaque camp, celui du propriétaire du téléphone en premier. `[1, 1, 1]` : chacun pour soi. */
 export type Teams = readonly number[];
 
-/** Façons de répartir les joueurs, de la plus courante à la moins courante. Aucune équipe d'un seul joueur, sauf à trois. */
+/** Façons de répartir les joueurs, chacun pour soi d'abord. Aucune équipe d'un seul joueur, sauf à trois. */
 export function teamOptions(players: number): Teams[] {
   const split = (sides: number) => Array.from({ length: sides }, (_, i) => Math.ceil((players - i) / sides));
-  const options: Teams[] = players <= MAX_SIDES ? [split(players)] : [];
+  const options: Teams[] = [split(players)];
   if (players > 2) options.push(split(2));
   // Camps inégaux : le propriétaire du téléphone peut aussi être dans le plus petit.
   if (players > 2 && players % 2 === 1) options.push(split(2).reverse());
-  for (let sides = 3; sides <= MAX_SIDES; sides++) if (players >= 2 * sides) options.push(split(sides));
+  for (let teams = 3; teams <= MAX_TEAMS; teams++) if (players >= 2 * teams) options.push(split(teams));
   return options;
 }
 
-/** Répartition gardée si elle convient encore au nombre de joueurs, sinon la plus courante. */
+/** Répartition gardée si elle convient encore au nombre de joueurs, sinon chacun pour soi. */
 export function fitTeams(players: number, teams: Teams | undefined): Teams {
   const options = teamOptions(players);
   return options.find((option) => option.join() === teams?.join()) ?? options[0];

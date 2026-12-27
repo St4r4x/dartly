@@ -5,6 +5,7 @@ import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
 import { Board, Fonts } from '@/constants/theme';
 import { BOARD_ORDER } from '@/domain/darts/scoring';
 import type { NumberStat } from '@/domain/darts/session-log';
+import { useScrollLock } from '@/hooks/use-scroll-lock';
 import { useTexts } from '@/hooks/use-language';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -33,6 +34,7 @@ type Props = {
 export function RateBoard({ stats, size, selected, onSelect }: Props) {
   const { progress } = useTexts();
   const theme = useTheme();
+  const { area, lock } = useScrollLock();
   const point = ({ x, y }: { x: number; y: number }) => {
     const segment = segmentAt((x / size - 0.5) * VIEW, (y / size - 0.5) * VIEW);
     if (segment === selected) return;
@@ -41,7 +43,16 @@ export function RateBoard({ stats, size, selected, onSelect }: Props) {
   };
   const tap = useTapGesture({ runOnJS: true, onDeactivate: (e) => !e.canceled && point(e) });
   // Un appui avant de glisser : sans lui, le geste reste celui de la page qui défile.
-  const slide = usePanGesture({ runOnJS: true, activateAfterLongPress: 160, onActivate: point, onUpdate: point });
+  const slide = usePanGesture({
+    runOnJS: true,
+    activateAfterLongPress: 160,
+    onActivate: (e) => {
+      lock(true);
+      point(e);
+    },
+    onUpdate: point,
+    onFinalize: () => lock(false),
+  });
   const rates = new Map(stats.map((s) => [s.target.segment, s.hits / s.darts]));
   const best = Math.max(...rates.values());
   const tint = (segment: number) => {
@@ -58,45 +69,49 @@ export function RateBoard({ stats, size, selected, onSelect }: Props) {
   };
 
   return (
-    <GestureDetector gesture={useCompetingGestures(slide, tap)}>
-      <View collapsable={false}>
-        <Svg
-          width={size}
-          height={size}
-          viewBox={`${-VIEW / 2} ${-VIEW / 2} ${VIEW} ${VIEW}`}
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={progress.boardLabel}>
-          {SECTORS.map((d, i) => (
-            <Path key={i} d={d} {...tint(BOARD_ORDER[i])} />
-          ))}
-          {rates.has(25) && <Circle r={40} {...tint(25)} />}
-          {selected !== null && (
-            <Path
-              d={selected === 25 ? 'M0 -40 A40 40 0 1 1 -0.01 -40 Z' : SECTORS[BOARD_ORDER.indexOf(selected as never)]}
-              fill="none"
-              stroke={Board.yellow}
-              strokeWidth={7}
-              strokeLinejoin="round"
-            />
-          )}
-          {BOARD_ORDER.map((n, i) => {
-            const angle = (i * 18 * Math.PI) / 180;
-            return (
-              <SvgText
-                key={n}
-                x={178 * Math.sin(angle)}
-                y={-178 * Math.cos(angle) + 10}
-                fill={theme.text}
-                fontFamily={Fonts.display}
-                fontSize={29}
-                textAnchor="middle">
-                {n}
-              </SvgText>
-            );
-          })}
-        </Svg>
-      </View>
-    </GestureDetector>
+    <View {...area}>
+      <GestureDetector gesture={useCompetingGestures(slide, tap)}>
+        <View collapsable={false}>
+          <Svg
+            width={size}
+            height={size}
+            viewBox={`${-VIEW / 2} ${-VIEW / 2} ${VIEW} ${VIEW}`}
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={progress.boardLabel}>
+            {SECTORS.map((d, i) => (
+              <Path key={i} d={d} {...tint(BOARD_ORDER[i])} />
+            ))}
+            {rates.has(25) && <Circle r={40} {...tint(25)} />}
+            {selected !== null && (
+              <Path
+                d={
+                  selected === 25 ? 'M0 -40 A40 40 0 1 1 -0.01 -40 Z' : SECTORS[BOARD_ORDER.indexOf(selected as never)]
+                }
+                fill="none"
+                stroke={Board.yellow}
+                strokeWidth={7}
+                strokeLinejoin="round"
+              />
+            )}
+            {BOARD_ORDER.map((n, i) => {
+              const angle = (i * 18 * Math.PI) / 180;
+              return (
+                <SvgText
+                  key={n}
+                  x={178 * Math.sin(angle)}
+                  y={-178 * Math.cos(angle) + 10}
+                  fill={theme.text}
+                  fontFamily={Fonts.display}
+                  fontSize={29}
+                  textAnchor="middle">
+                  {n}
+                </SvgText>
+              );
+            })}
+          </Svg>
+        </View>
+      </GestureDetector>
+    </View>
   );
 }

@@ -42,6 +42,14 @@
         -webkit-user-select: none;
         user-select: none;
       }
+      a {
+        -webkit-user-drag: none;
+      }
+      /* La bibliothèque de gestes y met « none » : la page ne défilerait plus sous ces zones. */
+      [data-scrolls],
+      [data-scrolls] * {
+        touch-action: pan-y !important;
+      }
       input {
         -webkit-user-select: text;
         user-select: text;

@@ -400,15 +400,16 @@ export const fr = {
   match: {
     me: 'Moi',
     player: (n: number) => `Joueur ${n}`,
+    playerShort: (n: number) => `J${n}`,
     players: 'Joueurs',
     playerCount: 'Nombre de joueurs',
     split: 'Équipes',
-    /** « Chacun pour soi », « 3 contre 2 », « 3 équipes ». */
+    /** « Aucune », « 3 contre 2 », « 3 équipes ». */
     teams: (sizes: readonly number[]) =>
-      sizes.every((n) => n === 1) ? 'Chacun pour soi' : sizes.length === 2 ? sizes.join(' contre ') : `${sizes.length} équipes`,
+      sizes.every((n) => n === 1) ? 'Aucune' : sizes.length === 2 ? sizes.join(' contre ') : `${sizes.length} équipes`,
     teamsHelp: (sizes: readonly number[]) =>
       sizes.every((n) => n === 1)
-        ? 'Chacun a son score.'
+        ? 'Chacun pour soi, avec son propre score.'
         : `${sizes.length > 2 ? `Équipes de ${list([...new Set(sizes)].map(String))}. ` : ''}Un seul score par équipe. Les équipes jouent à tour de rôle, et chacun lance à son tour dans la sienne.`,
     team: (n: number) => (n === 0 ? 'Mon équipe' : `Équipe ${n + 1}`),
     shuffle: 'Mélanger les équipes',
@@ -452,7 +453,7 @@ export const fr = {
       name === null ? (many ? 'Ton équipe gagne la manche' : 'Tu gagnes la manche') : `${name} ${many ? 'gagnent' : 'gagne'} la manche`,
     visitOf: (name: string, visit: string) => `${name} : ${visit}`,
     won: (name: string | null, many: boolean) =>
-      name === null ? (many ? 'Ton équipe gagne la partie !' : 'Tu gagnes la partie !') : `${name} ${many ? 'gagnent' : 'gagne'} la partie`,
+      name === null ? (many ? 'Ton équipe gagne la partie\u00a0!' : 'Tu gagnes la partie\u00a0!') : `${name} ${many ? 'gagnent' : 'gagne'} la partie`,
     rematch: 'Enregistrer et prendre la revanche',
     rematchText: (name: string | null) =>
       `À la revanche, ${name === null ? 'tu lances' : `${name} lance`} en premier. Seules tes fléchettes comptent dans tes progrès.`,

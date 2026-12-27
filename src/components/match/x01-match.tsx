@@ -18,12 +18,13 @@ import {
   type Member,
   playerLegs,
   replayMatch,
+  splitSides,
   throwerOf,
   x01PlayerStats,
   x01Rules,
 } from '@/domain/darts/match';
 import type { Dart } from '@/domain/darts/scoring';
-import { sideLabel, sideResult, sidesOf } from '@/domain/darts/sides';
+import { shortName, sideLabel, sideResult, sidesOf } from '@/domain/darts/sides';
 import { useTexts } from '@/hooks/use-language';
 import { useMatchDarts } from '@/hooks/use-match-darts';
 import { useSaveSession } from '@/hooks/use-save-session';
@@ -42,6 +43,7 @@ export function X01Match({ initial, onRematch }: { initial: OngoingMatch; onRema
   const { save, saving } = useSaveSession(null);
   const { callout, show } = useCallout();
   const showSheet = useSheet();
+  const compact = useCompact();
   const sides = sidesOf(initial, t);
   const replay = (list: readonly Dart[]) => replayMatch(x01Rules(start), setup, list);
   const { darts, play, undo, undoVisit } = useMatchDarts(initial, (list) =>
@@ -98,6 +100,9 @@ export function X01Match({ initial, onRematch }: { initial: OngoingMatch; onRema
 
   const player = match.players[match.turn];
   const previous = match.players[(match.turn + sides.length - 1) % sides.length].visits.at(-1);
+  // Au-delà de quatre camps, deux rangées aux chiffres plus petits.
+  const perRow = sides.length > 4 ? Math.ceil(sides.length / 2) : sides.length;
+  const rows = splitSides([...sides.keys()], [perRow, sides.length - perRow]).filter((row) => row.length > 0);
   const checkout = suggestCheckout(player.remaining, 3 - player.current.length);
   return (
     <Screen
@@ -105,29 +110,32 @@ export function X01Match({ initial, onRematch }: { initial: OngoingMatch; onRema
       overlay={<Callout callout={callout} />}
       hero={
         <>
-          <View style={styles.board}>
-            {sides.map((side, i) => (
-              <PlayerScore
-                key={side[0]}
-                name={throwerOf(match, sides, i)}
-                team={side.length > 1 ? sideLabel(side) : null}
-                active={match.turn === i}
-                crowded={sides.length > 2}
-                remaining={match.players[i].remaining}
-                average={stats[i].average}
-                legs={setup.legsToWin > 1 ? match.wins[i] : null}
-                onLongPress={() =>
-                  showSheet(
-                    sideSheet(side, membersOf(i), [
-                      { label: t.averageLabel, value: t.decimal(stats[i].average) },
-                      { label: t.x01.best, value: String(stats[i].best) },
-                      { label: t.dartsLabel, value: String(stats[i].darts) },
-                    ]),
-                  )
-                }
-              />
-            ))}
-          </View>
+          {rows.map((row) => (
+            <View key={row[0]} style={styles.board}>
+              {row.map((i) => (
+                <PlayerScore
+                  key={i}
+                  name={shortName(throwerOf(match, sides, i), t)}
+                  team={sides[i].length > 1 ? sideLabel(sides[i]) : null}
+                  active={match.turn === i}
+                  size={rows.length > 1 ? 36 : sides.length > 2 ? 52 : compact ? 64 : 84}
+                  withAverage={rows.length === 1}
+                  remaining={match.players[i].remaining}
+                  average={stats[i].average}
+                  legs={setup.legsToWin > 1 ? match.wins[i] : null}
+                  onLongPress={() =>
+                    showSheet(
+                      sideSheet(sides[i], membersOf(i), [
+                        { label: t.averageLabel, value: t.decimal(stats[i].average) },
+                        { label: t.x01.best, value: String(stats[i].best) },
+                        { label: t.dartsLabel, value: String(stats[i].darts) },
+                      ]),
+                    )
+                  }
+                />
+              ))}
+            </View>
+          ))}
           <View style={styles.advice}>
             {checkout ? (
               <CheckoutPath darts={checkout} />
@@ -151,7 +159,8 @@ function PlayerScore({
   name,
   team,
   active,
-  crowded,
+  size,
+  withAverage,
   remaining,
   average,
   legs,
@@ -162,8 +171,9 @@ function PlayerScore({
   /** Toute l'équipe, null pour un joueur seul. */
   team: string | null;
   active: boolean;
-  /** Plus de deux joueurs : chiffres plus petits. */
-  crowded: boolean;
+  /** Taille des chiffres. */
+  size: number;
+  withAverage: boolean;
   remaining: number;
   average: number;
   /** null quand la partie se joue en une manche. */
@@ -173,9 +183,7 @@ function PlayerScore({
   const t = useTexts();
   const theme = active ? Tones.green : Tones.black;
   const won = legs === null ? '' : t.legs(legs);
-  const compact = useCompact();
   const slide = { transitionDuration: useDuration()(280), transitionTimingFunction: 'ease-out' } as const;
-  const size = crowded ? 52 : compact ? 64 : 84;
   return (
     <ToneContext value={theme}>
       <Animated.View
@@ -202,9 +210,11 @@ function PlayerScore({
           <Animated.View style={{ opacity: active ? 1 : 0.75, transitionProperty: 'opacity', ...slide }}>
             <RollingNumber value={remaining} size={size} color={theme.text} />
           </Animated.View>
-          <Text variant="caption" numberOfLines={1}>
-            {t.match.shortAverage(average)}
-          </Text>
+          {withAverage && (
+            <Text variant="caption" numberOfLines={1}>
+              {t.match.shortAverage(average)}
+            </Text>
+          )}
           {won !== '' && (
             <Text variant="caption" numberOfLines={1}>
               {won}

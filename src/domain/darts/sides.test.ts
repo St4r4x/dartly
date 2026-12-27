@@ -5,7 +5,7 @@ import { cricketPlayerStats, cricketRules } from './cricket';
 import { fitTeams, type MatchSetup, playerLegs, replayMatch, splitSides, teamOptions, x01PlayerStats, x01Rules } from './match';
 import { type Dart, MISS, type Multiplier } from './scoring';
 import { describeMatch } from './sessions';
-import { opponentsOf, sideResult, sidesOf, throwerName, whoIs } from './sides';
+import { opponentsOf, shortName, sideResult, sidesOf, throwerName, whoIs } from './sides';
 
 const hit = (segment: number, multiplier: Multiplier = 1): Dart => ({ segment, multiplier });
 const visit = (...darts: Dart[]) => [...darts, MISS, MISS, MISS].slice(0, 3);
@@ -15,15 +15,15 @@ describe('équipes', () => {
     expect(teamOptions(2)).toEqual([[1, 1]]);
     expect(teamOptions(3)).toEqual([[1, 1, 1], [2, 1], [1, 2]]);
     expect(teamOptions(4)).toEqual([[1, 1, 1, 1], [2, 2]]);
-    expect(teamOptions(5)).toEqual([[3, 2], [2, 3]]);
-    expect(teamOptions(6)).toEqual([[3, 3], [2, 2, 2]]);
-    expect(teamOptions(7)).toEqual([[4, 3], [3, 4], [3, 2, 2]]);
-    expect(teamOptions(8)).toEqual([[4, 4], [3, 3, 2], [2, 2, 2, 2]]);
+    expect(teamOptions(5)).toEqual([[1, 1, 1, 1, 1], [3, 2], [2, 3]]);
+    expect(teamOptions(6).slice(1)).toEqual([[3, 3], [2, 2, 2]]);
+    expect(teamOptions(7).slice(1)).toEqual([[4, 3], [3, 4], [3, 2, 2]]);
+    expect(teamOptions(8).slice(1)).toEqual([[4, 4], [3, 3, 2], [2, 2, 2, 2]]);
   });
 
   it('garde la répartition choisie tant qu’elle convient', () => {
     expect(fitTeams(4, [2, 2])).toEqual([2, 2]);
-    expect(fitTeams(5, [2, 2])).toEqual([3, 2]);
+    expect(fitTeams(5, [2, 2])).toEqual([1, 1, 1, 1, 1]);
     expect(fitTeams(2, undefined)).toEqual([1, 1]);
   });
 
@@ -33,6 +33,7 @@ describe('équipes', () => {
     expect(sidesOf(team, fr)).toEqual([['Moi', 'Léa'], ['Sam', 'Tom']]);
     expect(opponentsOf(team)).toEqual(['Sam', 'Tom']);
     expect(opponentsOf({ names: ['Moi', 'Léa', 'Sam'] })).toEqual(['Léa', 'Sam']);
+    expect(['Joueur 12', 'Joueur 3', 'Léa'].map((name) => shortName(name, fr))).toEqual(['Joueur 12', 'J3', 'Léa']);
     expect(whoIs(sidesOf(team, fr), 1, fr)).toEqual(['Sam et Tom', true]);
   });
 

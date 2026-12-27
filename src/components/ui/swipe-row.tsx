@@ -12,6 +12,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { haptics } from '@/components/effects/haptics';
+import { SCROLLS } from '@/constants/scrolls';
 import { Board, Radius, Spacing } from '@/constants/theme';
 
 import { Glyph, type GlyphName } from './glyph';
@@ -67,7 +68,10 @@ export function SwipeRow({ action, children }: { action: SwipeAction; children: 
   };
 
   return (
-    <Animated.View onLayout={(e) => collapse.get() === 0 && height.set(e.nativeEvent.layout.height)} style={collapsing}>
+    <Animated.View
+      {...SCROLLS}
+      onLayout={(e) => collapse.get() === 0 && height.set(e.nativeEvent.layout.height)}
+      style={collapsing}>
       <Swipeable
         ref={row}
         containerStyle={styles.container}

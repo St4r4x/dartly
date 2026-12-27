@@ -13,6 +13,10 @@ import { Key, Segmented } from './ui';
 const ROWS = [0, 1, 2, 3].map((row) => Array.from({ length: 5 }, (_, i) => 20 - row * 5 - i));
 
 type Props = {
+  /** Numéros proposés, rangée par rangée, bull compris. Toute la cible sans ce réglage. */
+  rows?: readonly (readonly number[])[];
+  /** Numéros qui ne servent plus : leur touche s'efface, mais note toujours la fléchette. */
+  isUseless?: (segment: number) => boolean;
   onDart: (dart: Dart) => void;
   onUndo: () => void;
   /** Efface toute la volée, par un appui long. */
@@ -26,7 +30,7 @@ type Props = {
  * Saisie fléchette par fléchette. Chaque touche a la couleur de sa zone sur la cible, et cache le double et le triple.
  * Le multiplicateur revient à « Simple » après chaque appui.
  */
-export function DartPad({ onDart, onUndo, onUndoVisit, canUndo, submit }: Props) {
+export function DartPad({ rows = ROWS, isUseless, onDart, onUndo, onUndoVisit, canUndo, submit }: Props) {
   const { gestures, pad, undo } = useTexts();
   const theme = useTheme();
   const [multiplier, setMultiplier] = useState<Multiplier>(1);
@@ -36,6 +40,18 @@ export function DartPad({ onDart, onUndo, onUndoVisit, canUndo, submit }: Props)
     onDart(dart);
     setMultiplier(1);
   };
+
+  const whole = rows === ROWS;
+  const number = (segment: number) => (
+    <NumberKey
+      key={segment}
+      segment={segment}
+      multiplier={segment === 25 && multiplier === 3 ? 1 : multiplier}
+      disabled={segment === 25 && multiplier === 3}
+      quiet={isUseless?.(segment)}
+      onDart={press}
+    />
+  );
 
   return (
     <View style={styles.pad}>
@@ -49,16 +65,14 @@ export function DartPad({ onDart, onUndo, onUndoVisit, canUndo, submit }: Props)
         value={multiplier}
         onChange={setMultiplier}
       />
-      {ROWS.map((row) => (
+      {rows.map((row) => (
         <View key={row[0]} style={styles.row}>
-          {row.map((segment) => (
-            <NumberKey key={segment} segment={segment} multiplier={multiplier} onDart={press} />
-          ))}
+          {row.map(number)}
         </View>
       ))}
       <View style={styles.row}>
-        <NumberKey segment={25} multiplier={multiplier === 2 ? 2 : 1} disabled={multiplier === 3} onDart={press} />
-        {!submit && <Key label={pad.miss} onPress={() => press(MISS)} />}
+        {whole && number(25)}
+        {!submit && <Key label={whole ? pad.miss : pad.missOrOther} onPress={() => press(MISS)} />}
         <Key
           label={undo}
           accessibilityHint={gestures.undoVisit}

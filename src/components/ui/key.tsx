@@ -18,7 +18,6 @@ type Props = {
   disabled?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
-  onPressIn?: () => void;
   onLongPress?: () => void;
 };
 
@@ -37,7 +36,6 @@ export function Key({
   disabled,
   accessibilityLabel,
   accessibilityHint,
-  onPressIn,
   onLongPress,
 }: Props) {
   const theme = useTheme();
@@ -54,7 +52,6 @@ export function Key({
       accessibilityHint={accessibilityHint}
       disabled={disabled}
       onPress={onPress}
-      onPressIn={onPressIn}
       onLongPress={onLongPress}
       pressedScale={0.9}
       style={[
