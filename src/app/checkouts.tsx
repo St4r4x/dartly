@@ -212,6 +212,7 @@ function Question({
       <DartPad
         onDart={(dart) => setDarts((d) => (d.length < MAX_DARTS ? [...d, dart] : d))}
         onUndo={() => setDarts((d) => d.slice(0, -1))}
+        onUndoVisit={() => setDarts([])}
         canUndo={darts.length > 0}
         submit={{
           label: darts.length === 0 ? t.checkouts.pass : t.checkouts.submit,

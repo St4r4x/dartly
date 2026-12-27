@@ -16,14 +16,17 @@ import { describeGoal } from '@/domain/coaching/goal';
 import { adviseDrill } from '@/domain/coaching/plan';
 import { type SkillForms, skillForms } from '@/domain/coaching/steps';
 import { type Drill, DRILLS, type Skill } from '@/domain/darts/drills';
+import { x01RunId } from '@/domain/darts/solo-run';
+import { useInfoSheets } from '@/hooks/use-info-sheets';
 import { useTexts } from '@/hooks/use-language';
 import { useQuery } from '@/hooks/use-query';
+import { useRemoval } from '@/hooks/use-removal';
 import { ToneContext } from '@/hooks/use-theme';
 import { getGoal } from '@/storage/goal';
-import { clearOngoingMatch, getOngoingMatch } from '@/storage/ongoing-match';
+import { dropOngoingMatch, getOngoingMatch } from '@/storage/ongoing-match';
 import { getProfile } from '@/storage/profile';
 import { listSessions } from '@/storage/sessions';
-import { listSoloRuns } from '@/storage/solo-runs';
+import { dropSoloRun, listSoloRuns } from '@/storage/solo-runs';
 
 const STARTS = [301, 501, 701];
 const SKILLS = ['doubles', 'triples', 'singles'] as const;
@@ -36,15 +39,19 @@ async function loadAdvice(db: SQLiteDatabase) {
     await listSessions(db),
   ];
   const forms = skillForms(sessions, profile.level);
-  return { forms, goal, drill: adviseDrill(forms, goal, profile.level, sessions) };
+  return { forms, goal, sessions, drill: adviseDrill(forms, goal, profile.level, sessions) };
 }
 
 export default function TrainingScreen() {
   const t = useTexts();
   const db = useSQLiteContext();
   const { data: ongoing, reload } = useQuery(getOngoingMatch);
-  const { data: runs = [] } = useQuery(listSoloRuns);
+  const { data: runs = [], reload: reloadRuns } = useQuery(listSoloRuns);
   const { data: advice } = useQuery(loadAdvice);
+  const sheets = useInfoSheets(advice?.sessions ?? []);
+  const abandoned = t.gestures.abandoned;
+  const dropMatch = useRemoval(reload);
+  const dropRun = useRemoval(reloadRuns);
 
   return (
     <Screen
@@ -53,8 +60,19 @@ export default function TrainingScreen() {
       hero={
         (ongoing || runs.length > 0) && (
           <>
-            {ongoing && <OngoingCard match={ongoing} onAbandon={() => clearOngoingMatch(db).then(reload)} />}
-            <SoloRunsCard runs={runs} />
+            {ongoing && (
+              <OngoingCard
+                match={ongoing}
+                onAbandon={() => dropMatch(abandoned.game, () => dropOngoingMatch(db, ongoing))}
+              />
+            )}
+            <SoloRunsCard
+              runs={runs}
+              onAbandon={(run) => {
+                const isGame = STARTS.some((start) => run.id === x01RunId(start));
+                return dropRun(isGame ? abandoned.game : abandoned.drill, () => dropSoloRun(db, run));
+              }}
+            />
           </>
         )
       }>
@@ -69,7 +87,7 @@ export default function TrainingScreen() {
                   : t.play.forSkill(advice.drill.skill)}
               </Text>
             </View>
-            <DrillRow drill={advice.drill} />
+            <DrillRow drill={advice.drill} onLongPress={() => sheets.drill(advice.drill)} />
           </Card>
         </Appear>
       )}
@@ -83,6 +101,7 @@ export default function TrainingScreen() {
                 tone="black"
                 title={String(start)}
                 href={{ pathname: '/x01', params: { start } }}
+                onLongPress={() => sheets.solo(start)}
               />
             ))}
           </View>
@@ -98,12 +117,14 @@ export default function TrainingScreen() {
               title="Cricket"
               subtitle={t.play.cricketText}
               href={{ pathname: '/match', params: { game: 'cricket' } }}
+              onLongPress={() => sheets.match('cricket')}
             />
             <Tile
               tone="sisal"
               title="X01"
               subtitle={t.play.x01Text}
               href={{ pathname: '/match', params: { game: 'x01' } }}
+              onLongPress={() => sheets.match('x01')}
             />
           </View>
           <Text variant="caption">{t.play.togetherText}</Text>
@@ -119,15 +140,17 @@ export default function TrainingScreen() {
       </Appear>
       {advice && (
         <Appear order={4}>
-          <DrillsCard forms={advice.forms} first={advice.drill.skill} />
+          <DrillsCard forms={advice.forms} first={advice.drill.skill} onLongPress={sheets.drill} />
         </Appear>
       )}
     </Screen>
   );
 }
 
+type DrillsProps = { forms: SkillForms; first: Skill; onLongPress: (drill: Drill) => void };
+
 /** Tous les exercices, une compétence à la fois. */
-function DrillsCard({ forms, first }: { forms: SkillForms; first: Skill }) {
+function DrillsCard({ forms, first, onLongPress }: DrillsProps) {
   const t = useTexts();
   const [skill, setSkill] = useState(first);
   return (
@@ -141,13 +164,13 @@ function DrillsCard({ forms, first }: { forms: SkillForms; first: Skill }) {
       />
       <Text variant="caption">{t.play.yourStep(forms[skill].step)}</Text>
       {DRILLS.filter((d) => d.skill === skill).map((drill) => (
-        <DrillRow key={drill.id} drill={drill} />
+        <DrillRow key={drill.id} drill={drill} onLongPress={() => onLongPress(drill)} />
       ))}
     </Card>
   );
 }
 
-function DrillRow({ drill }: { drill: Drill }) {
+function DrillRow({ drill, onLongPress }: { drill: Drill; onLongPress: () => void }) {
   const t = useTexts();
   const { name, tagline } = t.drills[drill.id];
   return (
@@ -157,13 +180,16 @@ function DrillRow({ drill }: { drill: Drill }) {
       subtitle={`${tagline}, ${t.minutes(drill.minutes).replace(' ', '\u00A0')}`}
       trailing={<StepPips step={drill.step} />}
       href={{ pathname: '/drill/[id]', params: { id: drill.id } }}
+      onLongPress={onLongPress}
     />
   );
 }
 
 const ART = 200;
 
-function Tile({ tone, title, subtitle, href }: { tone: Tone; title: string; subtitle?: string; href: Href }) {
+type TileProps = { tone: Tone; title: string; subtitle?: string; href: Href; onLongPress?: () => void };
+
+function Tile({ tone, title, subtitle, href, onLongPress }: TileProps) {
   const theme = Tones[tone];
   return (
     <ToneContext value={theme}>
@@ -171,6 +197,7 @@ function Tile({ tone, title, subtitle, href }: { tone: Tone; title: string; subt
         <Touch
           accessibilityRole="button"
           accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+          onLongPress={onLongPress}
           style={StyleSheet.flatten([styles.tile, subtitle ? styles.tall : null, { backgroundColor: theme.background }])}>
           <View style={styles.art}>
             <Wedges size={ART} color={theme.surface} />

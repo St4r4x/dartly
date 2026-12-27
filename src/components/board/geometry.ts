@@ -21,6 +21,16 @@ export function sector(i: number, inner: number, outer: number): string {
   return `M${at(inner, from)} L${at(outer, from)} A${outer} ${outer} 0 0 1 ${at(outer, to)} L${at(inner, to)} A${inner} ${inner} 0 0 0 ${at(inner, from)} Z`;
 }
 
+/** Numéro de la cible à ce point, 25 pour le bull, null en dehors. */
+export function segmentAt(x: number, y: number): number | null {
+  const radius = Math.hypot(x, y);
+  if (radius > R.edge) return null;
+  // Le bull est agrandi : sous un doigt, sa vraie taille serait trop petite.
+  if (radius < 46) return 25;
+  const turn = Math.round((Math.atan2(x, -y) * 180) / Math.PI / 18);
+  return BOARD_ORDER[(turn + BOARD_ORDER.length) % BOARD_ORDER.length];
+}
+
 const sectors = (parity: 0 | 1, inner: number, outer: number) =>
   BOARD_ORDER.map((_, i) => (i % 2 === parity ? sector(i, inner, outer) : '')).join('');
 

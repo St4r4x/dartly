@@ -279,7 +279,7 @@ export const fr = {
     together: 'À plusieurs',
     cricketText: 'Fermer du 20 au 15, puis le bull',
     x01Text: 'Arriver à zéro en premier',
-    togetherText: 'De 2 à 4 joueurs, chacun son tour sur ce téléphone.',
+    togetherText: 'De 2 à 8 joueurs, chacun pour soi ou en équipes, sur ce téléphone.',
     noDarts: 'Sans fléchettes',
     checkoutsText: 'Trouver le chemin jusqu’au double',
     allDrills: 'Tous les exercices',
@@ -400,11 +400,22 @@ export const fr = {
   match: {
     me: 'Moi',
     player: (n: number) => `Joueur ${n}`,
+    playerShort: (n: number) => `J${n}`,
+    players: 'Joueurs',
+    playerCount: 'Nombre de joueurs',
+    split: 'Équipes',
+    /** « Aucune », « 3 contre 2 », « 3 équipes ». */
+    teams: (sizes: readonly number[]) =>
+      sizes.every((n) => n === 1) ? 'Aucune' : sizes.length === 2 ? sizes.join(' contre ') : `${sizes.length} équipes`,
+    teamsHelp: (sizes: readonly number[]) =>
+      sizes.every((n) => n === 1)
+        ? 'Chacun pour soi, avec son propre score.'
+        : `${sizes.length > 2 ? `Équipes de ${list([...new Set(sizes)].map(String))}. ` : ''}Un seul score par équipe. Les équipes jouent à tour de rôle, et chacun lance à son tour dans la sienne.`,
+    team: (n: number) => (n === 0 ? 'Mon équipe' : `Équipe ${n + 1}`),
+    shuffle: 'Mélanger les équipes',
+    memberResult: (name: string, result: string) => `${name} : ${result}`,
     opponents: 'Adversaires',
     nameOf: (n: number) => `Prénom du joueur ${n}`,
-    remove: 'Retirer',
-    removeName: (name: string) => `Retirer ${name}`,
-    add: 'Ajouter un joueur',
     sameName: 'Deux joueurs ont le même prénom.',
     rules: 'Règles',
     scoring: { 'cut-throat': 'Aux autres', standard: 'Pour soi', none: 'Sans points' },
@@ -427,6 +438,7 @@ export const fr = {
     whoStarts: 'Qui commence ?',
     whoStartsLabel: 'Qui commence',
     starterText: 'Le premier lanceur change ensuite à chaque manche.',
+    starterTeams: 'L’équipe qui commence change ensuite à chaque manche. Dans une équipe, on lance dans l’ordre de la liste.',
     willReplace: (names: string) => `Cette partie remplacera celle en cours contre ${names}.`,
     begin: 'Commencer',
     ongoing: 'Partie en cours',
@@ -437,9 +449,12 @@ export const fr = {
     abandon: 'Abandonner',
     abandonAnyway: 'Abandonner quand même',
     turn: (name: string | null) => (name === null ? 'À toi de jouer' : `À ${name} de jouer`),
-    legWon: (name: string | null) => (name === null ? 'Tu gagnes la manche' : `${name} gagne la manche`),
+    /** `name` est null pour le propriétaire du téléphone ou son équipe. `many` : une équipe. */
+    legWon: (name: string | null, many: boolean) =>
+      name === null ? (many ? 'Ton équipe gagne la manche' : 'Tu gagnes la manche') : `${name} ${many ? 'gagnent' : 'gagne'} la manche`,
     visitOf: (name: string, visit: string) => `${name} : ${visit}`,
-    won: (name: string | null) => (name === null ? 'Tu gagnes la partie !' : `${name} gagne la partie`),
+    won: (name: string | null, many: boolean) =>
+      name === null ? (many ? 'Ton équipe gagne la partie\u00a0!' : 'Tu gagnes la partie\u00a0!') : `${name} ${many ? 'gagnent' : 'gagne'} la partie`,
     rematch: 'Enregistrer et prendre la revanche',
     rematchText: (name: string | null) =>
       `À la revanche, ${name === null ? 'tu lances' : `${name} lance`} en premier. Seules tes fléchettes comptent dans tes progrès.`,
@@ -451,8 +466,52 @@ export const fr = {
     nothing: 'rien',
     busted: 'volée annulée',
     pointsFor: (points: string, names: string) => `${points} pour ${names}`,
-    you: 'toi',
+    you: (many: boolean): string => (many ? 'ton équipe' : 'toi'),
     closed: 'fermé',
+  },
+
+  /** Fiches ouvertes par un appui long, lignes qui glissent, messages avec « Annuler ». */
+  gestures: {
+    close: 'Fermer',
+    more: 'Plus d’infos',
+    delete: 'Supprimer',
+    skip: 'Passer',
+    putBack: 'Remettre',
+    abandon: 'Abandonner',
+    play: 'Commencer',
+    playAgain: 'Rejouer',
+    open: 'Voir le détail',
+    result: 'Voir le résultat',
+    newGame: 'Nouvelle partie',
+    seeProgress: 'Voir mes progrès',
+    record: 'Record',
+    last: 'Dernier essai',
+    runs: 'Essais',
+    neverPlayed: 'Pas encore essayé.',
+    games: 'Parties',
+    bestAverage: 'Meilleure moyenne',
+    fewestDarts: 'Le moins de fléchettes',
+    noGames: 'Pas encore joué.',
+    rules: {
+      cricket: 'Trois touches ferment un numéro : un double en vaut deux, un triple trois. Les règles se choisissent avant de jouer.',
+      x01: 'Chacun part de 301, 501 ou 701 et finit sur un double.',
+    },
+    film: 'Filme trois lancers de profil : l’app mesure ton coude, ton épaule et la vitesse de ton bras.',
+    deleted: { drill: 'Exercice supprimé', game: 'Partie supprimée', analysis: 'Analyse supprimée' },
+    abandoned: { drill: 'Exercice abandonné', game: 'Partie abandonnée' },
+    skipped: (title: string) => `« ${title} » est passé`,
+    restored: (title: string) => `« ${title} » est remis au programme`,
+    failed: 'Ça n’a pas marché. Réessaie.',
+    holdHint: 'Garde le doigt dessus et monte pour le double ou le triple',
+    undoVisit: 'Effacer toute la volée',
+    tipsTitle: 'Des gestes pour aller plus vite',
+    tips: [
+      'Glisse une ligne vers la gauche pour la supprimer ou la passer.',
+      'Garde le doigt sur un exercice, une partie ou un résultat pour en savoir plus.',
+      'En partie, garde le doigt sur un numéro puis monte vers le double ou le triple.',
+      'Garde le doigt sur « Annuler » pour effacer toute la volée.',
+    ],
+    gotIt: 'Compris',
   },
 
   callouts: {
@@ -461,7 +520,8 @@ export const fr = {
     big: 'Belle volée',
     marks: 'touches en une volée',
     leg: 'Manche',
-    legFor: (name: string | null) => (name === null ? 'Elle est pour toi' : `Elle est pour ${name}`),
+    legFor: (name: string | null, many: boolean) =>
+      `Elle est pour ${name ?? (many ? 'ton équipe' : 'toi')}`,
   },
 
   progress: {
@@ -498,6 +558,9 @@ export const fr = {
     bestNumbers: 'Tes meilleurs',
     less: 'Réduire',
     allNumbers: 'Voir tous les numéros',
+    boardHint: 'Promène le doigt sur la cible pour lire chaque numéro.',
+    numberRate: (target: string, hits: number, darts: number) => `${target} : ${hits} sur ${darts}, ${percent(hits / darts)}`,
+    numberMissing: (target: string, min: number) => `${target} : pas encore ${min} fléchettes`,
   },
 
   session: {

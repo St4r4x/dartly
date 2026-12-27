@@ -1,4 +1,4 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import { type SQLiteDatabase, useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -8,10 +8,12 @@ import { NumbersCard } from '@/components/numbers-card';
 import { Button, Card, Row, Screen, Segmented, StatRow, Text } from '@/components/ui';
 import { formatMetric, type Goal } from '@/domain/coaching/goal';
 import { easySeries, matchRecord, type Metric, metricSeries, type MetricPoint, type Session } from '@/domain/darts/sessions';
+import { useInfoSheets } from '@/hooks/use-info-sheets';
 import { useTexts } from '@/hooks/use-language';
 import { useQuery } from '@/hooks/use-query';
+import { useRemoval } from '@/hooks/use-removal';
 import { getGoal } from '@/storage/goal';
-import { listDrillLogs, listSessions } from '@/storage/sessions';
+import { deleteSession, listDrillLogs, listSessions } from '@/storage/sessions';
 
 type ChartMetric = Metric | 'cricket';
 
@@ -25,8 +27,11 @@ async function loadProgress(db: SQLiteDatabase) {
 
 export default function ProgressScreen() {
   const t = useTexts();
-  const { data } = useQuery(loadProgress);
+  const db = useSQLiteContext();
+  const { data, reload } = useQuery(loadProgress);
   const sessions = data?.sessions;
+  const remove = useRemoval(reload);
+  const sheets = useInfoSheets(sessions ?? []);
   const [metric, setMetric] = useState<ChartMetric>('average');
   const [shown, setShown] = useState(HISTORY_PAGE);
   const hasCricket = sessions?.some((s) => s.kind === 'cricket');
@@ -68,9 +73,19 @@ export default function ProgressScreen() {
       {sessions && sessions.length > 0 && (
         <Card>
           <Text variant="heading">{t.progress.history}</Text>
-          {sessions.slice(0, shown).map((s) => (
-            <Row key={s.id} {...describeSession(s, t)} href={{ pathname: '/session/[id]', params: { id: s.id } }} />
-          ))}
+          {sessions.slice(0, shown).map((s) => {
+            const erase = () =>
+              remove(t.gestures.deleted[s.kind === 'drill' ? 'drill' : 'game'], () => deleteSession(db, s.id));
+            return (
+              <Row
+                key={s.id}
+                {...describeSession(s, t)}
+                href={{ pathname: '/session/[id]', params: { id: s.id } }}
+                onLongPress={() => sheets.session(s, erase)}
+                swipe={{ label: t.gestures.delete, icon: 'delete', tone: 'red', removes: true, onPress: erase }}
+              />
+            );
+          })}
           {sessions.length > shown && (
             <Button kind="plain" title={t.progress.older} onPress={() => setShown(shown + HISTORY_PAGE)} />
           )}

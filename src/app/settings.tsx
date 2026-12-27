@@ -3,6 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState } from 'react';
 
 import { BackupCard } from '@/components/backup-card';
+import { GestureTips } from '@/components/gesture-tips';
 import { Button, Card, Screen, Segmented, Text } from '@/components/ui';
 import { LEVELS, TARGET_RATES } from '@/domain/coaching/level';
 import { LANGUAGES } from '@/domain/i18n';
@@ -103,6 +104,7 @@ function ProfileForm({ initial, saved }: { initial: Profile; saved: boolean }) {
       ) : (
         <Text variant="caption">{t.profile.autoSaved}</Text>
       )}
+      {!firstVisit && <GestureTips />}
       <BackupCard onRestored={() => reload().then(() => router.back())} />
       <Text variant="caption">Dartly {VERSION}</Text>
     </>

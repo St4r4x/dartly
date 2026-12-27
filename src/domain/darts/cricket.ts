@@ -1,4 +1,4 @@
-import type { Rules } from './match';
+import { type Member, type Rules, turnsOf } from './match';
 import type { Dart } from './scoring';
 
 /** Cibles du Cricket, dans l'ordre de jeu. 25 = bull. */
@@ -126,10 +126,20 @@ export function cricketRules(options: CricketOptions): Rules<CricketState> {
 
 export type CricketPlayerStats = { darts: number; marks: number; average: number; points: number };
 
-/** Statistiques d'un joueur sur toute la partie. `average` : touches utiles par volée de trois fléchettes. */
-export function cricketPlayerStats(legs: readonly CricketState[]): CricketPlayerStats {
-  const total = (value: (leg: CricketState) => number) => legs.reduce((n, leg) => n + value(leg), 0);
-  const darts = total((leg) => leg.darts);
-  const marks = total((leg) => [...leg.visits, leg.pending].reduce((n, visit) => n + visit.marks, 0));
-  return { darts, marks, average: darts === 0 ? 0 : (marks / darts) * 3, points: total((leg) => leg.points) };
+/**
+ * Statistiques d'un camp sur toute la partie, ou d'un seul de ses joueurs. Les points restent ceux du camp.
+ * `average` : touches utiles par volée de trois fléchettes.
+ */
+export function cricketPlayerStats(legs: readonly CricketState[], member?: Member): CricketPlayerStats {
+  const turns = turnsOf(
+    legs.flatMap(({ visits, current, pending }) => [
+      ...visits.map(({ marks }) => ({ darts: 3, marks })),
+      ...(current.length > 0 ? [{ darts: current.length, marks: pending.marks }] : []),
+    ]),
+    member,
+  );
+  const darts = turns.reduce((n, turn) => n + turn.darts, 0);
+  const marks = turns.reduce((n, turn) => n + turn.marks, 0);
+  const points = legs.reduce((n, leg) => n + leg.points, 0);
+  return { darts, marks, average: darts === 0 ? 0 : (marks / darts) * 3, points };
 }

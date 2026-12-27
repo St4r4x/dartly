@@ -35,3 +35,25 @@ export function describeSession(s: Session, t: Texts): { icon: ReactNode; title:
     value: s.points === null ? t.percent(s.hits / s.darts) : t.session.shortPoints(s.points),
   };
 }
+
+/** Chiffres d'une session, sur sa page et dans sa fiche. */
+export function sessionStats(session: Session, t: Texts): { label: string; value: string }[] {
+  if (session.kind === 'drill') {
+    return [
+      ...(session.points === null ? [] : [{ label: t.pointsLabel, value: String(session.points) }]),
+      { label: t.hitRate, value: t.percent(session.hits / session.darts) },
+      { label: t.hitsLabel, value: `${session.hits}/${session.darts}` },
+    ];
+  }
+  if (session.kind === 'cricket') {
+    return [
+      { label: t.session.marksPerVisit, value: t.decimal(session.average) },
+      { label: t.dartsLabel, value: String(session.darts) },
+    ];
+  }
+  return [
+    { label: t.averageLabel, value: t.decimal(session.average) },
+    { label: t.dartsLabel, value: String(session.darts) },
+    { label: t.session.doubleAttempts, value: String(session.checkoutAttempts) },
+  ];
+}

@@ -1,10 +1,12 @@
 export { Button } from './button';
 export { Card } from './card';
+export { Glyph, type GlyphName } from './glyph';
 export { Key, useKeyHeight } from './key';
 export { ProgressBar } from './progress-bar';
 export { Row } from './row';
 export { Screen } from './screen';
 export { Segmented } from './segmented';
+export { type SwipeAction, SwipeRow } from './swipe-row';
 export { Stat, StatRow } from './stat';
 export { Text } from './text';
 export { TextField } from './text-field';

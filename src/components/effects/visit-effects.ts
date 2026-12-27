@@ -1,5 +1,6 @@
 import type { CricketVisit } from '@/domain/darts/cricket';
 import type { MatchState, PlayerBase } from '@/domain/darts/match';
+import { whoIs } from '@/domain/darts/sides';
 import type { Visit } from '@/domain/darts/x01';
 import type { Texts } from '@/domain/i18n';
 
@@ -24,7 +25,7 @@ export function cricketCallout({ marks }: CricketVisit, { callouts }: Texts): Ca
 export function matchCallout<P extends PlayerBase>(
   before: MatchState<P>,
   after: MatchState<P>,
-  names: readonly string[],
+  sides: readonly string[][],
   describeVisit: (visit: P['visits'][number], t: Texts) => CalloutContent | null,
   t: Texts,
 ): CalloutContent | null {
@@ -34,7 +35,7 @@ export function matchCallout<P extends PlayerBase>(
     const { winner } = after.legs[after.legs.length - 1];
     return {
       title: t.callouts.leg,
-      subtitle: t.callouts.legFor(winner === 0 ? null : names[winner]),
+      subtitle: t.callouts.legFor(...whoIs(sides, winner, t)),
       tone: winner === 0 ? 'green' : 'red',
     };
   }

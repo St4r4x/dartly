@@ -8,6 +8,7 @@ import { SQLiteProvider } from 'expo-sqlite';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { backButton } from '@/components/back-button';
 import { DatabaseGate } from '@/components/database-gate';
@@ -15,6 +16,8 @@ import { AppError, ScreenError } from '@/components/error-page';
 import { LanguageProvider } from '@/components/language-provider';
 import { LaunchScreen } from '@/components/launch-screen';
 import { SafeAreas } from '@/components/safe-areas';
+import { SheetProvider } from '@/components/sheet';
+import { ToastProvider } from '@/components/toast';
 import { Fonts } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTexts } from '@/hooks/use-language';
@@ -47,33 +50,39 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontsError) return null;
 
   return (
-    <ThemeProvider
-      value={{
-        ...base,
-        colors: {
-          ...base.colors,
-          primary: theme.accent,
-          background: theme.background,
-          card: theme.background,
-          text: theme.text,
-          border: theme.border,
-        },
-      }}>
-      {/* Sans elles, Android garde des icônes blanches, illisibles sur le thème clair. */}
-      <StatusBar style="auto" />
-      <NavigationBar style="auto" />
-      <DatabaseGate>
-        <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate}>
-          <LanguageProvider>
-            <SafeAreas>
-              <Ready onReady={setReady} />
-              <Screens />
-            </SafeAreas>
-          </LanguageProvider>
-        </SQLiteProvider>
-      </DatabaseGate>
-      {launching && <LaunchScreen ready={ready} onDone={() => setLaunching(false)} />}
-    </ThemeProvider>
+    <GestureHandlerRootView>
+      <ThemeProvider
+        value={{
+          ...base,
+          colors: {
+            ...base.colors,
+            primary: theme.accent,
+            background: theme.background,
+            card: theme.background,
+            text: theme.text,
+            border: theme.border,
+          },
+        }}>
+        {/* Sans elles, Android garde des icônes blanches, illisibles sur le thème clair. */}
+        <StatusBar style="auto" />
+        <NavigationBar style="auto" />
+        <DatabaseGate>
+          <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate}>
+            <LanguageProvider>
+              <SafeAreas>
+                <ToastProvider>
+                  <SheetProvider>
+                    <Ready onReady={setReady} />
+                    <Screens />
+                  </SheetProvider>
+                </ToastProvider>
+              </SafeAreas>
+            </LanguageProvider>
+          </SQLiteProvider>
+        </DatabaseGate>
+        {launching && <LaunchScreen ready={ready} onDone={() => setLaunching(false)} />}
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 

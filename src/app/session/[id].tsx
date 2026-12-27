@@ -3,15 +3,15 @@ import { type SQLiteDatabase, useSQLiteContext } from 'expo-sqlite';
 import { Fragment, useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { describeSession } from '@/components/describe-session';
-import { Button, Card, Key, Row, Screen, StatRow, Text, Touch } from '@/components/ui';
+import { describeSession, sessionStats } from '@/components/describe-session';
+import { SideRows } from '@/components/match/match-end';
+import { Button, Card, Key, Screen, StatRow, Text, Touch } from '@/components/ui';
 import { Board, Fonts, Spacing } from '@/constants/theme';
 import { DARTS_PER_TARGET, type Drill, getDrill, targetLabel } from '@/domain/darts/drills';
 import type { Dart } from '@/domain/darts/scoring';
 import { correctVolley, type SessionLog } from '@/domain/darts/session-log';
 import type { MatchResult, Session } from '@/domain/darts/sessions';
 import { replayX01 } from '@/domain/darts/x01';
-import type { Texts } from '@/domain/i18n';
 import { useTexts } from '@/hooks/use-language';
 import { useQuery } from '@/hooks/use-query';
 import { useTheme } from '@/hooks/use-theme';
@@ -63,27 +63,6 @@ export default function SessionScreen() {
   );
 }
 
-function sessionStats(session: Session, t: Texts): { label: string; value: string }[] {
-  if (session.kind === 'drill') {
-    return [
-      ...(session.points === null ? [] : [{ label: t.pointsLabel, value: String(session.points) }]),
-      { label: t.hitRate, value: t.percent(session.hits / session.darts) },
-      { label: t.hitsLabel, value: `${session.hits}/${session.darts}` },
-    ];
-  }
-  if (session.kind === 'cricket') {
-    return [
-      { label: t.session.marksPerVisit, value: t.decimal(session.average) },
-      { label: t.dartsLabel, value: String(session.darts) },
-    ];
-  }
-  return [
-    { label: t.averageLabel, value: t.decimal(session.average) },
-    { label: t.dartsLabel, value: String(session.darts) },
-    { label: t.session.doubleAttempts, value: String(session.checkoutAttempts) },
-  ];
-}
-
 type OnCorrect = (hits: number[], progress: NonNullable<ReturnType<typeof correctVolley>>['progress']) => Promise<void>;
 
 function Detail({ session, log, onCorrect }: { session: Session; log: SessionLog | null; onCorrect: OnCorrect }) {
@@ -101,15 +80,17 @@ function Detail({ session, log, onCorrect }: { session: Session; log: SessionLog
 
 function Players({ match, isCricket }: { match: MatchResult; isCricket: boolean }) {
   const t = useTexts();
+  const format = isCricket ? t.marksAverage : t.match.shortAverage;
   return (
     <Card>
       <Text variant="heading">{t.session.players}</Text>
-      {match.players.map((p, i) => (
-        <Row
-          key={p.name}
-          title={i === 0 ? t.match.me : p.name}
-          subtitle={t.session.legsWon(p.legs)}
-          value={isCricket ? t.marksAverage(p.average) : t.match.shortAverage(p.average)}
+      {match.players.map(({ name, legs, average, members }, i) => (
+        <SideRows
+          key={name}
+          side={(members?.map((m) => m.name) ?? [name]).map((n, at) => (i === 0 && at === 0 ? t.match.me : n))}
+          subtitle={t.session.legsWon(legs)}
+          value={format(average)}
+          members={members?.map((m) => format(m.average))}
         />
       ))}
     </Card>

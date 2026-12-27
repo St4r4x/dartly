@@ -6,6 +6,7 @@ import type { NewSession, Session } from '@/domain/darts/sessions';
 import { drillRunId, x01RunId } from '@/domain/darts/solo-run';
 
 import { clearOngoingMatch } from './ongoing-match';
+import { removeRow, type Restore } from './removal';
 import { clearSoloRun } from './solo-runs';
 
 type Row = {
@@ -101,8 +102,8 @@ export async function correctDrillSession(
   );
 }
 
-export async function deleteSession(db: SQLiteDatabase, id: number): Promise<void> {
-  await db.runAsync('DELETE FROM sessions WHERE id = ?', id);
+export function deleteSession(db: SQLiteDatabase, id: number): Promise<Restore> {
+  return removeRow(db, 'sessions', id);
 }
 
 function toSession(row: Row): Session {

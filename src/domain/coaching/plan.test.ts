@@ -203,6 +203,9 @@ describe('programme', () => {
     expect(next(game.id, second.id)).toBe(first.id);
     expect(next(game.id, first.id, second.id)).toBeUndefined();
     expect(nextInSession(skipItem(plan, second.id), new Set(), first.id)?.id).toBe(game.id);
+    // Remis au programme, il revient à sa place.
+    const back = skipItem(skipItem(plan, second.id), second.id, false);
+    expect(nextInSession(back, new Set(), first.id)?.id).toBe(second.id);
     // La séance suivante attend un autre jour, et un ancien programme ne dit rien.
     expect(next(plan.sessions[1].items.at(-1)!.id, ...plan.sessions[1].items.map((i) => i.id))).toBeUndefined();
     expect(next('inconnu')).toBeUndefined();
